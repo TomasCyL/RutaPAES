@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruta PAES 2027</title>
+<meta name="claude:search" content="App de preparación para la PAES de Chile con ensayos simulados cronometrados, misiones diarias, rachas, niveles y logros. El estudiante practica preguntas de Matemática 1, Matemática 2, Competencia Lectora y Ciencias con Química, y un tutor con IA le explica por qué falló cada ejercicio. Incluye temario con lecciones, calendario de estudio y descanso, plan por fases, cuaderno de errores y registro de ensayos. Estilo juego de estudio, tipo Duolingo para la PAES.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2F5BEA">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: tablero de juego de estudio. Columna única, barra de estado arriba (racha, nivel), navegación abajo. Cobalto = acción, coral = racha, oro = logros. */
+:root{--bg:#EEF2F7;--card:#FFFFFF;--ink:#14213D;--muted:#5B6780;--line:#D6DDE8;--accent:#2F5BEA;--accent-ink:#FFFFFF;--soft:#E3EAFD;--hot:#F2603A;--gold:#E0A100;--ok:#168A5B;--ok-soft:#DDF3EA;--bad:#CC3D3D;--bad-soft:#FBE3E3;
+--display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Figtree","Segoe UI",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0E1424;--card:#182036;--ink:#EAF0FF;--muted:#9AA7C2;--line:#2A3554;--accent:#7C98FF;--accent-ink:#0E1424;--soft:#222E52;--hot:#FF8A63;--gold:#F5C542;--ok:#4FD19A;--ok-soft:#173A2E;--bad:#FF8080;--bad-soft:#44222A}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0E1424;--card:#182036;--ink:#EAF0FF;--muted:#9AA7C2;--line:#2A3554;--accent:#7C98FF;--accent-ink:#0E1424;--soft:#222E52;--hot:#FF8A63;--gold:#F5C542;--ok:#4FD19A;--ok-soft:#173A2E;--bad:#FF8080;--bad-soft:#44222A}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);padding:0 16px 96px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;align-items:center;gap:12px;padding:14px 0 4px;flex-wrap:wrap}
+.top h1{font-size:22px;font-weight:800;flex:1;min-width:140px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.pill.hot{color:var(--hot)}.pill.lvl{color:var(--accent)}
+.flame{width:14px;height:18px;background:var(--hot);border-radius:50% 50% 50% 50%/60% 60% 40% 40%;transform:rotate(0);clip-path:polygon(50% 0,85% 35%,100% 65%,80% 100%,20% 100%,0 65%,25% 40%,35% 55%)}
+.xpbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.xpbar>i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .5s}
+.note{font-size:13px;color:var(--muted)}
+.banner{background:var(--bad-soft);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;max-width:130px;text-align:center;padding:12px 2px 10px;text-decoration:none;color:var(--muted);font-weight:700;font-size:12.5px;border-top:3px solid transparent}
+nav a[aria-current="page"]{color:var(--accent);border-top-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:19px}.card h3{font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1;min-width:0}
+.btn{border:0;border-radius:14px;padding:12px 18px;font-weight:700;background:var(--accent);color:var(--accent-ink);cursor:pointer;box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.btn.ghost{background:transparent;color:var(--accent);box-shadow:none;border:2px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-weight:600;cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .5s}
+.bar.ok>i{background:var(--ok)}.bar.gold>i{background:var(--gold)}
+.mision{display:flex;gap:12px;align-items:center}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-weight:800;font-size:14px;color:transparent}
+.tick.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.big{font-family:var(--display);font-weight:800;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tile{background:var(--bg);border-radius:14px;padding:12px}
+.tile small{color:var(--muted);font-weight:600}
+.texto{background:var(--bg);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px;white-space:pre-wrap;font-size:15px}
+.enun{font-size:17px;font-weight:600;white-space:pre-wrap}
+.ops{display:flex;flex-direction:column;gap:10px}
+.op{display:flex;gap:12px;align-items:flex-start;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;cursor:pointer;width:100%}
+.op b{flex:none;width:26px;height:26px;border-radius:8px;background:var(--bg);display:grid;place-items:center;font-size:14px}
+.op:hover:not(:disabled){border-color:var(--accent)}
+.op.ok{border-color:var(--ok);background:var(--ok-soft)}.op.bad{border-color:var(--bad);background:var(--bad-soft)}
+.op:disabled{cursor:default}
+.fb{border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.fb.ok{background:var(--ok-soft)}.fb.bad{background:var(--bad-soft)}
+.fb strong{font-family:var(--display);font-size:18px}
+.tutor{background:var(--soft);border-radius:14px;padding:14px;white-space:pre-wrap;font-size:15px}
+.yo{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-radius:14px 14px 4px 14px;padding:8px 12px;max-width:85%;white-space:pre-wrap}
+.chat{display:flex;flex-direction:column;gap:10px}
+textarea,input[type=text],input[type=number],input[type=date],select{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+textarea{min-height:90px;resize:vertical}
+label{font-weight:600;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.logros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.logro{border:2px dashed var(--line);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--muted)}
+.logro b{display:block;color:var(--ink);font-size:14px}
+.logro.on{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--card));color:var(--ink)}
+.fase{border-left:4px solid var(--line);padding:2px 0 2px 14px;display:flex;flex-direction:column;gap:6px}
+.fase.now{border-color:var(--accent)}.fase.past{opacity:.7}
+.fase .tag{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.fase.now .tag{color:var(--accent)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;flex-direction:row;font-size:15px}
+.check input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+.reto{border:2px solid var(--gold)}
+.op.sel{border-color:var(--accent);background:var(--soft)}
+.num.r{background:var(--soft);border-color:var(--accent);color:var(--accent)}.num.m{border-color:var(--gold)}.num.a{outline:3px solid var(--accent);outline-offset:1px}
+.pega{position:sticky;top:0;z-index:4}
+.rev{border-top:1px solid var(--line);padding:10px 0}.rev summary{font-weight:700;cursor:pointer}.rev[open]{display:flex;flex-direction:column;gap:10px}
+div.op{cursor:default}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}
+.num{border:2px solid var(--line);background:var(--card);border-radius:10px;padding:7px 0;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.num[aria-pressed="true"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.tema{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.tema .grow{min-width:200px}
+.est{font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--bg);color:var(--muted)}
+.est.okp{background:var(--ok-soft);color:var(--ok)}.est.badp{background:var(--bad-soft);color:var(--bad)}.est.midp{background:var(--soft);color:var(--accent)}
+.eje{display:flex;flex-direction:column}.eje h3{margin:8px 0 6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dn{text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
+.dia{border:2px solid transparent;border-radius:10px;padding:5px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;background:var(--soft);color:var(--ink)}
+.dia b{font-size:14px;font-variant-numeric:tabular-nums}.dia small{font-size:10px;font-weight:700;line-height:1.1;text-align:center;overflow-wrap:anywhere}
+.dia.t-descanso,.dia.t-fin{background:var(--bg);color:var(--muted)}
+.dia.t-repaso{background:var(--ok-soft)}
+.dia.t-ensayo,.dia.t-paes{background:color-mix(in srgb,var(--gold) 28%,var(--card))}
+.dia.hoy{border-color:var(--hot)}.dia.sel{border-color:var(--accent)}
+.ley{border-radius:99px;padding:2px 10px;font-weight:700;color:var(--ink);background:var(--soft)}
+.ley.t-descanso{background:var(--bg);border:1px solid var(--line)}.ley.t-repaso{background:var(--ok-soft)}.ley.t-ensayo{background:color-mix(in srgb,var(--gold) 28%,var(--card))}
+#toasts{position:fixed;top:12px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:20;pointer-events:none}
+.toast{background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;font-weight:700;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:translateY(-20px) scale(.8);opacity:0}}
+#confeti{position:fixed;inset:0;pointer-events:none;z-index:15}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<div class="wrap">
+  <header class="top">
+    <h1>Ruta PAES 2027</h1>
+    <span class="pill hot" title="Días seguidos cumpliendo tu meta"><span class="flame"></span><span id="t-racha">0</span> días</span>
+    <span class="pill lvl" id="t-nivel">Nivel 1</span>
+  </header>
+  <div>
+    <div class="xpbar"><i id="t-xp" style="width:0%"></i></div>
+    <div class="note" id="t-xptxt">Responde tu primera pregunta para empezar a sumar puntos.</div>
+  </div>
+  <div id="aviso"></div>
+  <main id="vista" class="wrap"></main>
+</div>
+<nav aria-label="Secciones">
+  <a href="#hoy">Hoy</a><a href="#estudiar">Estudiar</a><a href="#practicar">Practicar</a><a href="#tutor">Tutor</a><a href="#progreso">Progreso</a><a href="#plan">Plan</a>
+</nav>
+<div id="toasts" aria-live="polite"></div>
+<canvas id="confeti"></canvas>
+
+<script src="tutor.js"></script>
+<script>
+"use strict";
+/* ---------- utilidades ---------- */
+const $=s=>document.querySelector(s);
+function el(tag,props,...kids){const e=document.createElement(tag);for(const k in (props||{})){const v=props[k];if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?"":v)}
+  kids.flat(9).forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(String(c)))});return e}
+const nf=n=>Number(n).toLocaleString("es-CL");
+const pad=n=>String(n).padStart(2,"0");
+const dkey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const hoy=()=>dkey(new Date());
+function addDays(key,n){const [y,m,d]=key.split("-").map(Number);const dt=new Date(y,m-1,d+n);return dkey(dt)}
+function semana(){const k=hoy();const [y,m,d]=k.split("-").map(Number);const dow=(new Date(y,m-1,d).getDay()+6)%7;const out=[];for(let i=0;i<7;i++)out.push(addDays(k,i-dow));return out}
+const clone=o=>JSON.parse(JSON.stringify(o));
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---------- contenido ---------- */
+const PRUEBAS={
+ M1:{n:"Matemática 1",c:"M1",guia:"PAES Competencia Matemática 1, contenidos de 7° básico a 2° medio.",temas:{
+  "Números":[["Enteros y racionales","operaciones, orden y comparación, problemas en contexto"],["Porcentaje","concepto, cálculo y problemas de aplicación"],["Potencias y raíces","propiedades de potencias de base y exponente racional, raíces enésimas"]],
+  "Álgebra y funciones":[["Expresiones algebraicas","productos notables, factorización y operatoria"],["Proporcionalidad","proporción directa e inversa en tablas, gráficos y fórmulas"],["Ecuaciones e inecuaciones","de primer grado, resolución y problemas"],["Sistemas de ecuaciones","lineales de 2x2, resolución y problemas"],["Función lineal y afín","concepto, tablas, gráficos y problemas"],["Función cuadrática","ecuación de segundo grado, gráfico, vértice, ceros y problemas"]],
+  "Geometría":[["Figuras geométricas","teorema de Pitágoras, perímetros y áreas de triángulos, paralelogramos, trapecios y círculos"],["Cuerpos geométricos","área y volumen de paralelepípedos, cubos y cilindros"],["Transformaciones isométricas","puntos y vectores en el plano, traslación, rotación y reflexión"],["Semejanza y escala","semejanza y proporcionalidad de figuras, modelos a escala"]],
+  "Probabilidad y estadística":[["Tablas y gráficos","frecuencias absolutas y relativas, tipos de gráficos, promedio"],["Medidas de posición","cuartiles, percentiles y diagrama de cajón"],["Reglas de probabilidad","probabilidad de eventos, reglas aditiva y multiplicativa"]]}},
+ M2:{n:"Matemática 2",c:"M2",guia:"PAES Competencia Matemática 2, contenidos de 3° y 4° medio (también puede usar los de M1).",temas:{
+  "Números":[["Números reales","operaciones y problemas en el conjunto de los reales"],["Matemática financiera","AFP y jubilación, créditos hipotecarios y de consumo, interés"],["Logaritmos","relación entre potencias, raíces y logaritmos, propiedades y problemas"]],
+  "Álgebra y funciones":[["Sistemas de ecuaciones: tipos de solución","sistemas 2x2 con solución única, infinitas soluciones o sin solución"],["Funciones potencia, exponencial y logarítmica","gráficos y problemas en contexto"],["Funciones trigonométricas","gráficos de seno y coseno y problemas"]],
+  "Geometría":[["Homotecia","homotecia de figuras planas y problemas"],["Razones trigonométricas","seno, coseno y tangente en triángulos rectángulos"],["Circunferencia","ángulos y arcos, cuerdas y secantes"]],
+  "Probabilidad y estadística":[["Medidas de dispersión","rango, varianza y desviación estándar de uno o más grupos de datos"],["Probabilidad condicional","propiedades y problemas"],["Permutación y combinatoria","conceptos y problemas de conteo"],["Modelos probabilísticos","modelo binomial y distribución normal"]]}},
+ CL:{n:"Competencia Lectora",c:"Lect.",guia:"PAES Competencia Lectora. Cada pregunta trae en el campo texto un texto original breve (120 a 180 palabras; columna de opinión, divulgación científica, narración o noticia).",temas:{
+  "Localizar":[["Información explícita","ubicar datos y afirmaciones que el texto dice literalmente"]],
+  "Interpretar":[["Inferencias","deducir lo que el texto sugiere sin decirlo"],["Idea central y síntesis","reconocer el tema y resumir el sentido global"],["Relaciones dentro del texto","causa y efecto, contraste, función de un párrafo o de un ejemplo"]],
+  "Evaluar":[["Propósito y postura del emisor","para qué se escribió el texto y qué posición toma el autor"],["Calidad de los argumentos","valorar evidencia, supuestos y pertinencia de la información"]]}},
+ CI:{n:"Ciencias · Química",c:"Cs.",guia:"PAES Ciencias con módulo electivo de Química. El módulo común incluye Biología, Física y Química.",temas:{
+  "Biología común":[["Célula","estructura y función de organelos en procariontes y eucariontes"],["Reproducción humana","gametos, fecundación, ciclos ovárico y uterino, anticoncepción e infecciones de transmisión sexual"],["Herencia y evolución","ciclo celular, mitosis y meiosis, manipulación genética, evidencias de evolución y selección natural"],["Organismo y ambiente","fotosíntesis, respiración celular, cadenas tróficas, flujo de materia y energía"]],
+  "Física común":[["Ondas y luz","ondas electromagnéticas, espectro, reflexión, refracción, espejos y lentes"],["Mecánica","leyes de Newton, diagramas de cuerpo libre, peso, normal, tensión, fuerza elástica y roce"],["Tierra","deriva continental, tectónica de placas e interior de la Tierra"],["Electricidad","ley de Ohm, circuitos en serie, paralelo y mixtos, potencia y energía eléctrica"]],
+  "Estructura atómica":[["Materia y mezclas","sustancias puras y mezclas, métodos de separación, propiedades físicas como densidad y puntos de fusión y ebullición"],["Modelos atómicos y partículas","modelos de Dalton, Thomson, Rutherford y Bohr, protón, neutrón y electrón, número atómico y másico, átomos e iones"]],
+  "Química orgánica":[["Propiedades del carbono","tetravalencia, hibridación, enlaces simples, dobles y triples"],["Representación de moléculas","fórmulas molecular, empírica, desarrollada, condensada y lineal"],["Hidrocarburos","alifáticos, cíclicos y aromáticos"],["Grupos funcionales","alcoholes, éteres, aldehídos, cetonas, ácidos carboxílicos, ésteres, aminas, amidas y otros: formulación y nomenclatura"]],
+  "Reacciones y estequiometría":[["Leyes ponderales y balance","conservación de la materia, proporciones definidas y múltiples, balance de ecuaciones"],["Estequiometría","mol, masa molar, reactivo limitante y en exceso"],["Fórmula empírica y molecular","análisis porcentual y determinación de fórmulas"],["Soluciones","concentración molar, molal, % m/m, % m/v, % v/v y ppm, dilución, mezclas y solubilidad"]]}}
+};
+for(const p in PRUEBAS)PRUEBAS[p].ejes=Object.keys(PRUEBAS[p].temas);
+const SEMILLA=[
+{p:"M1",eje:"Números",enunciado:"Un polerón cuesta $24.000 y tiene un 25% de descuento. En caja se aplica un 10% de descuento adicional sobre el precio ya rebajado. ¿Cuánto se paga finalmente?",opciones:["$15.600","$16.200","$16.800","$18.000"],correcta:1,explicacion:"Primero el 25%: 24.000 · 0,75 = 18.000. Después el 10% sobre ese valor: 18.000 · 0,90 = 16.200.",porque:["Sumaste los descuentos (35%). Los descuentos sucesivos no se suman: el segundo se aplica sobre el precio ya rebajado.","Correcta.","Revisa el orden: el 10% se calcula sobre 18.000, no sobre 24.000.","Aplicaste solo el primer descuento."]},
+{p:"M1",eje:"Álgebra y funciones",enunciado:"Si 3(x − 2) = 2x + 5, ¿cuál es el valor de x?",opciones:["7","11","−1","11/5"],correcta:1,explicacion:"Distribuyendo: 3x − 6 = 2x + 5. Restando 2x: x − 6 = 5. Entonces x = 11.",porque:["Multiplicaste el 3 solo por x y no por el −2.","Correcta.","Al pasar el −6 al otro lado cambia de signo: queda 5 + 6.","Sumaste 3x + 2x en vez de restar 2x a ambos lados."]},
+{p:"M1",eje:"Geometría",enunciado:"El perímetro de un rectángulo mide 30 cm y su largo es el doble de su ancho. ¿Cuál es su área?",opciones:["45 cm²","50 cm²","100 cm²","200 cm²"],correcta:1,explicacion:"Si el ancho es a, el largo es 2a. Perímetro: 2(a + 2a) = 6a = 30, entonces a = 5 y el largo es 10. Área: 5 · 10 = 50 cm².",porque:["Revisa el planteo: el perímetro suma los cuatro lados, 6a = 30.","Correcta.","Usaste a + 2a = 30, olvidando que el perímetro cuenta cada lado dos veces.","Tomaste 10 y 20 como lados: eso daría perímetro 60."]},
+{p:"M1",eje:"Probabilidad y estadística",enunciado:"Una bolsa tiene 3 fichas rojas y 5 azules. Se sacan dos fichas al azar, una tras otra y sin devolver la primera. ¿Cuál es la probabilidad de que ambas sean rojas?",opciones:["9/64","3/28","3/8","6/64"],correcta:1,explicacion:"Primera roja: 3/8. Segunda roja, ya sin una roja: 2/7. Producto: 6/56 = 3/28.",porque:["Calculaste como si devolvieras la ficha (3/8 · 3/8).","Correcta.","Esa es la probabilidad de una sola ficha roja.","El denominador de la segunda extracción es 7, porque queda una ficha menos."]},
+{p:"M2",eje:"Números",enunciado:"¿Cuál es el valor de log₂(8) + log₃(1/9)?",opciones:["−1","1","5","6"],correcta:1,explicacion:"log₂(8) = 3 porque 2³ = 8. log₃(1/9) = −2 porque 3⁻² = 1/9. La suma es 3 − 2 = 1.",porque:["Revisa los signos: es 3 + (−2).","Correcta.","Tomaste log₃(1/9) como 2; el logaritmo de una fracción menor que 1 es negativo.","No se multiplican los resultados ni los argumentos."]},
+{p:"M2",eje:"Álgebra y funciones",enunciado:"¿Cuál es el valor mínimo de la función f(x) = x² − 6x + 5?",opciones:["−5","−4","3","5"],correcta:1,explicacion:"El vértice está en x = −b/(2a) = 6/2 = 3. Evaluando: f(3) = 9 − 18 + 5 = −4.",porque:["Revisa la evaluación: 9 − 18 + 5.","Correcta.","3 es el valor de x donde ocurre el mínimo, no el mínimo. Falta evaluar f(3).","5 es el valor de f(0), el corte con el eje y."]},
+{p:"M2",eje:"Probabilidad y estadística",enunciado:"Para dos eventos A y B se sabe que P(A) = 0,5, P(B) = 0,4 y P(A ∩ B) = 0,2. ¿Cuánto vale P(A | B)?",opciones:["0,2","0,4","0,5","0,7"],correcta:2,explicacion:"P(A | B) = P(A ∩ B) / P(B) = 0,2 / 0,4 = 0,5.",porque:["Esa es la probabilidad de la intersección, falta dividir por P(B).","Dividiste por P(A): eso es P(B | A).","Correcta.","Esa es P(A ∪ B) = 0,5 + 0,4 − 0,2."]},
+{p:"CL",eje:"Interpretar",texto:"Durante años se repitió que leer en pantalla era lo mismo que leer en papel. Los estudios más recientes matizan esa idea: en textos breves casi no hay diferencias, pero en textos largos y exigentes quienes leen en papel recuerdan mejor la estructura del argumento. La explicación no está en la pantalla misma, sino en cómo la usamos: en ella tendemos a leer rápido, saltando de un punto a otro. La buena noticia es que ese hábito se puede corregir. Leer en pantalla con pausas, tomando notas y sin notificaciones acerca los resultados a los del papel.",enunciado:"¿Cuál es la idea central del texto?",opciones:["La lectura en papel es superior a la lectura en pantalla en todos los casos.","La diferencia entre leer en papel y en pantalla depende sobre todo del modo de leer, y ese modo se puede mejorar.","Las notificaciones son la principal causa de la mala comprensión lectora.","Los textos breves se comprenden mejor en pantalla que en papel."],correcta:1,explicacion:"El texto matiza: la diferencia aparece en textos largos y se explica por el hábito de leer rápido en pantalla, que se puede corregir.",porque:["El texto dice que en textos breves casi no hay diferencias: no es en todos los casos.","Correcta.","Las notificaciones se mencionan como un detalle del consejo final, no como la tesis.","El texto dice que casi no hay diferencias en textos breves, no que la pantalla sea mejor."]},
+{p:"CI",eje:"Reacciones y estequiometría",enunciado:"¿Cuántos moles de agua hay en 36 g de H₂O? (Masa molar del agua: 18 g/mol)",opciones:["0,5 mol","2 mol","18 mol","648 mol"],correcta:1,explicacion:"Moles = masa / masa molar = 36 g / 18 g/mol = 2 mol.",porque:["Dividiste al revés: 18/36.","Correcta.","Restaste en lugar de dividir.","Multiplicaste masa por masa molar; hay que dividir."]},
+{p:"CI",eje:"Reacciones y estequiometría",enunciado:"En la reacción 2 H₂ + O₂ → 2 H₂O, ¿cuántos moles de agua se forman al reaccionar por completo 4 mol de H₂ con oxígeno en exceso?",opciones:["2 mol","4 mol","6 mol","8 mol"],correcta:1,explicacion:"La relación H₂ : H₂O es 2 : 2, es decir 1 : 1. Con 4 mol de H₂ se forman 4 mol de H₂O.",porque:["Dividiste por 2, pero la relación entre H₂ y H₂O es 1 a 1.","Correcta.","No se suman los moles de reactivos.","Multiplicaste por el coeficiente 2 sin considerar que también hay un 2 en el H₂."]},
+{p:"CI",eje:"Química orgánica",enunciado:"¿Qué grupo funcional presenta el compuesto CH₃–CH₂–OH?",opciones:["Aldehído","Alcohol","Ácido carboxílico","Éter"],correcta:1,explicacion:"El grupo –OH unido a un carbono saturado es un hidroxilo, característico de los alcoholes. El compuesto es etanol.",porque:["El aldehído tiene el grupo –CHO en un extremo de la cadena.","Correcta.","El ácido carboxílico tiene –COOH.","En un éter el oxígeno va entre dos carbonos (C–O–C)."]},
+{p:"CI",eje:"Estructura atómica",enunciado:"El sodio tiene número atómico 11. ¿Cuántos electrones de valencia tiene un átomo neutro de sodio?",opciones:["1","3","8","11"],correcta:0,explicacion:"Según el modelo de Bohr sus 11 electrones se reparten en niveles: 2, 8 y 1. El último nivel tiene 1 electrón.",porque:["Correcta.","3 es el número del último nivel, no la cantidad de electrones que hay en él.","8 son los electrones del segundo nivel, que ya está completo.","11 es el total de electrones, no los de valencia."]},
+{p:"CI",eje:"Física común",enunciado:"Un auto viaja a 72 km/h. ¿A cuántos metros por segundo equivale esa rapidez?",opciones:["20 m/s","25,9 m/s","72 m/s","259 m/s"],correcta:0,explicacion:"72 km/h = 72.000 m / 3.600 s = 20 m/s. Atajo: dividir por 3,6.",porque:["Correcta.","Revisa la conversión: se divide por 3,6.","Falta convertir las unidades.","Multiplicaste por 3,6 en vez de dividir."]},
+{p:"CI",eje:"Biología común",enunciado:"¿En qué organelo de la célula eucarionte ocurre la mayor parte de la respiración celular?",opciones:["Ribosoma","Mitocondria","Aparato de Golgi","Núcleo"],correcta:1,explicacion:"En la mitocondria ocurren el ciclo de Krebs y la cadena transportadora de electrones, donde se produce la mayor parte del ATP.",porque:["El ribosoma sintetiza proteínas.","Correcta.","El aparato de Golgi modifica y distribuye proteínas.","El núcleo guarda el material genético."]}
+];
+SEMILLA[5].p="M1";["Porcentaje","Ecuaciones e inecuaciones","Figuras geométricas","Reglas de probabilidad","Logaritmos","Función cuadrática","Probabilidad condicional","Idea central y síntesis","Estequiometría","Estequiometría","Grupos funcionales","Modelos atómicos y partículas","Mecánica","Célula"].forEach((t,i)=>{SEMILLA[i].tema=t});
+const NIVELES=["Postulante","Aprendiz","Constante","Estratega","Afilado","Avanzado","Experto","Maestro","Élite","Puntaje nacional"];
+const LOGROS=[
+ {id:"primera",n:"Primer paso",d:"Responde tu primera pregunta",c:S=>S.perfil.n>=1},
+ {id:"r3",n:"Tres al hilo",d:"Racha de 3 días",c:S=>S.perfil.mejorRacha>=3},
+ {id:"r7",n:"Semana perfecta",d:"Racha de 7 días",c:S=>S.perfil.mejorRacha>=7},
+ {id:"r30",n:"Imparable",d:"Racha de 30 días",c:S=>S.perfil.mejorRacha>=30},
+ {id:"s10",n:"Puntería fina",d:"10 correctas seguidas",c:S=>S.perfil.maxSeg>=10},
+ {id:"n100",n:"Centenar",d:"100 preguntas respondidas",c:S=>S.perfil.n>=100},
+ {id:"n500",n:"Quinientas",d:"500 preguntas respondidas",c:S=>S.perfil.n>=500},
+ {id:"n1000",n:"Mil preguntas",d:"1.000 preguntas respondidas",c:S=>S.perfil.n>=1000},
+ {id:"rep10",n:"Cazador de errores",d:"Corrige 10 errores de tu cuaderno",c:S=>S.perfil.rep>=10},
+ {id:"todas",n:"Todo terreno",d:"Practica las 4 pruebas en una semana",c:S=>{const t=sumaSemana(S);return Object.keys(PRUEBAS).every(p=>t.p[p]>0)}},
+ {id:"ensayo",n:"A la cancha",d:"Registra tu primer ensayo",c:S=>S.perfil.ensayos>=1},
+ {id:"des1",n:"Remontada",d:"Supera un desafío especial",c:S=>S.perfil.desafios>=1},
+ {id:"des5",n:"Especialista",d:"Supera 5 desafíos especiales",c:S=>S.perfil.desafios>=5},
+ {id:"lvl5",n:"Nivel 5",d:"Llega al nivel 5",c:S=>nivel(S.perfil.xp).n>=5}
+];
+const META_SEM={M1:20,M2:15,CL:10,CI:15};
+const FASES=[
+ {id:"f1",n:"Diagnóstico y base",de:"2026-10-01",a:"2026-12-31",t:"oct a dic 2026",d:"Saber dónde estás parado y medir la distancia a tu meta.",h:["Rendí un ensayo diagnóstico de M1 y Competencia Lectora","Anoté mis puntajes en Progreso","Elegí mis 3 ejes más débiles"]},
+ {id:"f2",n:"Verano de contenidos",de:"2027-01-01",a:"2027-02-28",t:"ene y feb 2027",d:"Cerrar los vacíos de 1° y 2° medio con calma, sin presión de colegio.",h:["Repasé los 4 ejes de M1","Repasé Química, Biología y Física común","Leí al menos 2 textos largos por semana"]},
+ {id:"f3",n:"Contenidos y ejercitación",de:"2027-03-01",a:"2027-06-30",t:"mar a jun 2027",d:"Avanzar M2 y el electivo de Química junto con 4° medio. Un ensayo al mes.",h:["Cubrí los ejes de M2","Cubrí el electivo de Química","Rendí un ensayo completo cada mes","Revisé las fechas de inscripción en demre.cl"]},
+ {id:"f4",n:"Ensayos intensivos",de:"2027-07-01",a:"2027-09-30",t:"jul a sep 2027",d:"Un ensayo cada dos semanas, con tiempo real, y revisión de cada error.",h:["Me inscribí en la PAES (M1, M2, Lectora y Ciencias)","Rendí un ensayo cada dos semanas","Mi cuaderno de errores está al día"]},
+ {id:"f5",n:"Recta final",de:"2027-10-01",a:"2027-11-28",t:"oct y nov 2027",d:"Ensayos semanales cronometrados, repaso de errores y dormir bien.",h:["Rendí un ensayo por semana","Repasé todos mis errores pendientes","Hice el reconocimiento de sala"]}
+];
+const PAES_FECHA="2027-11-29";
+
+/* ---------- estado y guardado ---------- */
+const LS={e:"rutapaes.estado.v1",err:"rutapaes.errores.v1",ens:"rutapaes.ensayos.v1"};
+function vacio(){return{perfil:{xp:0,racha:0,mejorRacha:0,ultimoDia:"",n:0,ok:0,seg:0,maxSeg:0,rep:0,ensayos:0,desafios:0,metaDia:10,metaPuntaje:890,logros:{}},dias:{},stats:{},checks:{},temas:{},cal:{},dudas:{},desafios:{},desSkip:""}}
+function normal(o){const b=vacio();o=o||{};return{perfil:Object.assign(b.perfil,o.perfil||{}),dias:o.dias||{},stats:o.stats||{},checks:o.checks||{},temas:o.temas||{},cal:o.cal||{},dudas:o.dudas||{},desafios:o.desafios||{},desSkip:o.desSkip||""}}
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k===LS.e||k===LS.err||k===LS.ens)nubeSucia()}
+/* ---------- avance en la nube (versión independiente) ---------- */
+const NUBE=window.RutaTutor&&window.RutaTutor.nube,LSTS="rutapaes.ts.v1";let nubeTs=Number(lsGet(LSTS,0))||0,nubeT=0,nubeEstado="",nubeAdoptando=false;
+const cfgT=()=>window.RutaTutor.config(),soloMirar=()=>!!cfgT().mirar;
+const ponTs=t=>{nubeTs=t;try{localStorage.setItem(LSTS,String(t))}catch(e){}};
+function nubeSucia(){if(!NUBE||nubeAdoptando)return;ponTs(Date.now());if(soloMirar()||!cfgT().url)return;clearTimeout(nubeT);nubeT=setTimeout(nubeSubir,4000)}
+async function nubeSubir(){if(!NUBE||soloMirar()||!cfgT().url)return;try{await NUBE.guardar({v:1,ts:nubeTs,e:S,err:L.errores,ens:L.ensayos});nubeEstado="ok"}catch(e){nubeEstado=e&&e.code==="sin_nube"?"sin":"error"}pintarNube()}
+async function nubeBajar(){if(!NUBE||!cfgT().url)return;
+  try{const r=await NUBE.leer();nubeEstado="ok";
+    if(r&&r.e&&r.e.perfil&&(r.ts>nubeTs||soloMirar()&&r.ts!==nubeTs)){
+      if(P.etapa==="pregunta"||P.etapa==="cargando"||(X&&X.etapa)){pintarNube();return} // no interrumpir una ronda o un ensayo
+      nubeAdoptando=true;S=normal(r.e);L.errores=Array.isArray(r.err)?r.err:[];L.ensayos=Array.isArray(r.ens)?r.ens:[];lsSet(LS.e,S);lsSet(LS.err,L.errores);lsSet(LS.ens,L.ensayos);nubeAdoptando=false;ponTs(r.ts);pintarTop();render()}
+    else if(!soloMirar()&&S.perfil.n&&(!r||r.ts<nubeTs)){if(!nubeTs)ponTs(Date.now());await nubeSubir()}
+  }catch(e){nubeEstado=e&&e.code==="sin_nube"?"sin":e&&e.code==="not_granted"?"codigo":"error"}pintarNube()}
+const textoNube=()=>!cfgT().url?"Conecta el Worker para guardar el avance en la nube.":({ok:soloMirar()?"Mostrando el avance guardado en la nube.":"Avance sincronizado con la nube.",sin:"El Worker aún no tiene el almacén AVANCE, así que el avance queda solo en este dispositivo.",codigo:"El código de acceso no coincide con el del Worker.",error:"No pude sincronizar con la nube. Se reintenta al volver a abrir la app o con la próxima respuesta.","":"Sincronizando con la nube…"})[nubeEstado];
+function pintarNube(){const e=$("#aj-nube");if(e)e.textContent=textoNube();if(NUBE&&soloMirar())aviso("Este dispositivo solo mira el avance: lo que respondas aquí no se guarda en la nube.")}
+let S=normal(lsGet(LS.e,null));
+const L={errores:lsGet(LS.err,[]),ensayos:lsGet(LS.ens,[])};
+let db=null,dbListo=false,pend=[],guardando=false,sucio=false,soloLectura=false,sample=null,puedeImg=false;
+
+function mutar(fn){fn(S);lsSet(LS.e,S);if(db&&!dbListo){pend.push(fn);return}guardar()}
+async function guardar(){if(!db||!dbListo||soloLectura)return;if(guardando){sucio=true;return}guardando=true;
+  try{do{sucio=false;await db.doc("estado/principal").set(clone(S))}while(sucio)}
+  catch(e){if(e&&e.code==="invalid_argument"){soloLectura=true;aviso("Estás viendo el avance en modo lectura: lo que respondas aquí no se guarda.")}else aviso("No pude guardar el último cambio. Revisa tu conexión; se reintentará con tu próxima respuesta.")}
+  guardando=false}
+function aviso(t){const a=$("#aviso");a.replaceChildren(t?el("div",{class:"banner"},t):"")}
+function listaAdd(nombre,key,item){L[nombre].unshift(item);lsSet(key,L[nombre]);if(db&&!soloLectura)db.doc(nombre+"/"+item.id).set(clone(item)).catch(()=>{})}
+function listaUpd(nombre,key,id,cambios){const it=L[nombre].find(x=>x.id===id);if(!it)return;Object.assign(it,cambios);lsSet(key,L[nombre]);if(db&&!soloLectura)db.doc(nombre+"/"+id).set(clone(it)).catch(()=>{})}
+function listaDel(nombre,key,id){L[nombre]=L[nombre].filter(x=>x.id!==id);lsSet(key,L[nombre]);if(db&&!soloLectura)db.doc(nombre+"/"+id).delete().catch(()=>{})}
+
+const usar=n=>(window.claude&&window.claude.use)?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+function iniciarNube(){
+  usar("sample").then(async s=>{sample=s;if(s){try{puedeImg=!!(await s.limits()).images}catch(e){}}if(["#tutor","#practicar"].includes(ruta())&&P.etapa==="inicio")render()});
+  usar("db").then(d=>{if(!d)return;db=d;
+    const t=setTimeout(()=>{if(!dbListo)aviso("Todavía no logro conectar con el guardado. Puedes practicar igual: tu avance queda en este navegador y se sincroniza cuando vuelva la conexión.")},10000);
+    d.doc("estado/principal").onSnapshot(snap=>{
+      if(!dbListo){if(snap.metadata.fromCache)return;clearTimeout(t);aviso("");dbListo=true;
+        if(snap.exists){S=normal(clone(snap.data()));pend.forEach(f=>f(S));lsSet(LS.e,S)}
+        const habia=pend.length>0||!snap.exists&&S.perfil.n>0;pend=[];if(habia)guardar();pintarTop();if(P.etapa==="inicio"||ruta()!=="#practicar")render();return}
+      if(snap.exists&&!snap.metadata.hasPendingWrites&&!guardando&&!sucio){S=normal(clone(snap.data()));lsSet(LS.e,S);pintarTop();if(["#hoy","#progreso","#plan"].includes(ruta())||ruta()==="#estudiar"&&!E.lec)render()}
+    },()=>{clearTimeout(t);aviso("Se perdió la conexión con el guardado. Tu avance de esta sesión queda en este navegador.")});
+    const sub=(nombre,key)=>d.collection(nombre).orderBy("ts","desc").limit(300).onSnapshot(snap=>{if(snap.metadata.fromCache&&L[nombre].length)return;
+      const remotos=snap.docs.map(x=>Object.assign({},x.data(),{id:x.id}));
+      if(!snap.metadata.fromCache){const ids=new Set(remotos.map(x=>x.id));L[nombre].filter(x=>!ids.has(x.id)&&x.local).forEach(x=>{const c=clone(x);delete c.local;d.doc(nombre+"/"+x.id).set(c).catch(()=>{});remotos.push(c)});remotos.sort((a,b)=>b.ts-a.ts)}
+      L[nombre]=remotos;lsSet(key,remotos);if(ruta()==="#progreso"||ruta()==="#hoy")render()},()=>{});
+    sub("errores",LS.err);sub("ensayos",LS.ens)});
+}
+
+/* ---------- calendario de estudio ---------- */
+const PATRON=[["M1"],["M2"],["CI"],["M1","CL"],["M2","CI"]];
+const FERIADOS=["2026-12-25","2027-01-01","2027-09-18","2027-09-19"];
+function dow(k){const [y,m,d]=k.split("-").map(Number);return(new Date(y,m-1,d).getDay()+6)%7}
+function faseDe(k){return FASES.find(f=>k>=f.de&&k<=f.a)||(k<FASES[0].de?FASES[0]:FASES[FASES.length-1])}
+function planDia(k,St){St=St||S;if(k>=PAES_FECHA)return{tipo:k<=addDays(PAES_FECHA,2)?"paes":"fin"};
+  const w=dow(k),dm=Number(k.slice(8)),f=faseDe(k).id;let b;
+  if(w===6||FERIADOS.includes(k))b={tipo:"descanso"};
+  else if(w===5)b={tipo:(f==="f5"||(f==="f4"?Math.floor((dm-1)/7)%2===0:dm<=7))?"ensayo":"repaso"};
+  else b={tipo:"estudio",p:PATRON[w]};
+  const o=St.cal[k];if(o==="d"&&b.tipo!=="descanso")return{tipo:"descanso",manual:true};if(o==="e"&&b.tipo==="descanso")return{tipo:"repaso",manual:true};return b}
+const libre=(k,St)=>["descanso","fin","paes"].includes(planDia(k,St).tipo);
+function sigue(St,u){if(!u)return false;let k=addDays(hoy(),-1),i=0;while(k>u&&i<20&&libre(k,St)){k=addDays(k,-1);i++}return k===u} // los descansos no cortan la racha
+function textoDia(pl){return pl.tipo==="estudio"?pl.p.map(p=>PRUEBAS[p].n).join(" y "):pl.tipo==="ensayo"?"Ensayo con tiempo real":pl.tipo==="repaso"?"Repaso del cuaderno de errores":pl.tipo==="paes"?"PAES (fecha estimada)":pl.tipo==="fin"?"Ya rendiste la PAES":"Descanso"}
+
+/* ---------- reglas del juego ---------- */
+function nivel(xp){let n=1;while(xp>=50*n*(n+1))n++;const base=n===1?0:50*(n-1)*n,tope=50*n*(n+1);return{n,nombre:NIVELES[Math.min(n,NIVELES.length)-1],pct:Math.round((xp-base)/(tope-base)*100),falta:tope-xp}}
+function dia(S,k){k=k||hoy();if(!S.dias[k])S.dias[k]={n:0,ok:0,seg:0,maxSeg:0,rep:0,p:{},b:{}};const d=S.dias[k];d.p=d.p||{};d.b=d.b||{};return d}
+function verDia(S,k){return S.dias[k]||{n:0,ok:0,seg:0,maxSeg:0,rep:0,p:{},b:{}}}
+function misiones(S){const d=verDia(S,hoy()),m=S.perfil.metaDia;return[
+ {id:"m1",t:"Responde "+m+" preguntas",v:Math.min(d.n,m),de:m,xp:30},
+ {id:"m2",t:"Acierta 3 seguidas",v:Math.min(d.maxSeg||0,3),de:3,xp:15},
+ {id:"m3",t:"Practica 2 pruebas distintas",v:Math.min(Object.keys(d.p||{}).length,2),de:2,xp:15}]}
+function sumaSemana(S){const t={dias:0,p:{M1:0,M2:0,CL:0,CI:0},n:0,ok:0};semana().forEach(k=>{const d=S.dias[k];if(!d)return;t.n+=d.n;t.ok+=d.ok;if(d.n>=S.perfil.metaDia)t.dias++;for(const p in (d.p||{}))t.p[p]=(t.p[p]||0)+d.p[p]});return t}
+function rachaVisible(S){const u=S.perfil.ultimoDia;return(u===hoy()||sigue(S,u))?S.perfil.racha:0}
+function cerrar(S){ // bonos, racha y logros tras cualquier acción
+  const P_=S.perfil,d=dia(S);
+  misiones(S).forEach(m=>{if(m.v>=m.de&&!d.b[m.id]){d.b[m.id]=1;P_.xp+=m.xp}});
+  if(d.n>=P_.metaDia&&P_.ultimoDia!==hoy()){P_.racha=sigue(S,P_.ultimoDia)?P_.racha+1:1;P_.ultimoDia=hoy();P_.mejorRacha=Math.max(P_.mejorRacha,P_.racha)}
+  LOGROS.forEach(l=>{if(!P_.logros[l.id]&&l.c(S))P_.logros[l.id]=hoy()})}
+function registrar(q,ok,esRepaso){return S=>{const P_=S.perfil,d=dia(S);
+  d.n++;P_.n++;d.p[q.p]=(d.p[q.p]||0)+1;
+  const k=q.p+"|"+q.eje;S.stats[k]=S.stats[k]||{n:0,ok:0};S.stats[k].n++;const kt=q.tema?k+"|"+q.tema:"";if(kt){S.temas[kt]=S.temas[kt]||{n:0,ok:0};S.temas[kt].n++;if(ok)S.temas[kt].ok++}
+  if(ok){d.ok++;P_.ok++;S.stats[k].ok++;d.seg=(d.seg||0)+1;d.maxSeg=Math.max(d.maxSeg||0,d.seg);P_.seg++;P_.maxSeg=Math.max(P_.maxSeg,P_.seg);P_.xp+=esRepaso?15:10;if(esRepaso){d.rep=(d.rep||0)+1;P_.rep++}}
+  else{d.seg=0;P_.seg=0;P_.xp+=3}
+  cerrar(S)}}
+function conFestejo(fn){const a={xp:S.perfil.xp,lv:nivel(S.perfil.xp).n,lg:Object.keys(S.perfil.logros),ms:Object.keys(verDia(S,hoy()).b||{}),ra:rachaVisible(S)};
+  mutar(fn);pintarTop();
+  const ms=misiones(S),b=verDia(S,hoy()).b||{};let fiesta=false;
+  if(S.perfil.xp>a.xp)toast("+"+(S.perfil.xp-a.xp)+" XP");
+  ms.forEach(m=>{if(b[m.id]&&!a.ms.includes(m.id)){toast("Misión cumplida: "+m.t);fiesta=true}});
+  if(rachaVisible(S)>a.ra)toast("Racha de "+rachaVisible(S)+(rachaVisible(S)===1?" día":" días"));
+  Object.keys(S.perfil.logros).forEach(id=>{if(!a.lg.includes(id)){toast("Logro desbloqueado: "+LOGROS.find(l=>l.id===id).n);fiesta=true}});
+  if(nivel(S.perfil.xp).n>a.lv){toast("Subiste a nivel "+nivel(S.perfil.xp).n+": "+nivel(S.perfil.xp).nombre);fiesta=true}
+  if(fiesta)confeti()}
+let colaToast=0;
+function toast(t){const n=el("div",{class:"toast"},t);setTimeout(()=>{$("#toasts").append(n);setTimeout(()=>n.remove(),2600)},colaToast*450);colaToast++;setTimeout(()=>colaToast--,colaToast*450+100)}
+function confeti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const c=$("#confeti"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
+  const col=["#2F5BEA","#F2603A","#E0A100","#168A5B","#7C98FF"];const ps=Array.from({length:90},()=>({x:innerWidth/2,y:innerHeight*.3,vx:(Math.random()-.5)*14,vy:-Math.random()*12-3,s:5+Math.random()*6,c:col[Math.floor(Math.random()*col.length)],r:Math.random()*6}));
+  let f=0;(function paso(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.r+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});if(++f<110)requestAnimationFrame(paso);else x.clearRect(0,0,c.width,c.height)})()}
+function pintarTop(){const lv=nivel(S.perfil.xp);$("#t-racha").textContent=rachaVisible(S);$("#t-nivel").textContent="Nivel "+lv.n+" · "+lv.nombre;$("#t-xp").style.width=lv.pct+"%";
+  $("#t-xptxt").textContent=S.perfil.n||S.perfil.xp?nf(S.perfil.xp)+" XP · te faltan "+nf(lv.falta)+" para el nivel "+(lv.n+1):"Responde tu primera pregunta para empezar a sumar puntos."}
+
+/* ---------- tutor (IA) ---------- */
+const TUTOR="Eres el tutor de un estudiante chileno de enseñanza media que prepara la PAES y quiere entrar a Ingeniería. Escribe en español de Chile neutro, tuteando (nunca uses voseo). Sé cercano, directo y breve. No uses markdown, asteriscos, tablas ni LaTeX: solo texto plano con párrafos cortos, y la matemática con símbolos simples (x², √, a/b, ·). No lo retes: un error es información. Si el estudiante tiene razón y el error es de la pregunta, dilo con claridad.";
+function letras(q){return q.opciones.map((o,i)=>"ABCD"[i]+") "+o).join("\n")}
+function promptError(q,elegida){return TUTOR+"\n\nEl estudiante respondió mal esta pregunta de "+PRUEBAS[q.p].n+" (eje: "+q.eje+").\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+"Pregunta:\n"+q.enunciado+"\n\nOpciones:\n"+letras(q)+"\n\nMarcó: "+(elegida>=0?"ABCD"[elegida]:"ninguna, la dejó sin responder")+"\nCorrecta: "+"ABCD"[q.correcta]+"\n\nExplícale usando exactamente estos cuatro títulos, cada uno en su propia línea:\nDónde estuvo el error\n(qué razonamiento lleva a la opción que marcó y por qué no funciona)\nPaso a paso\n(la resolución correcta, numerada y corta)\nPara la próxima\n(una regla o señal concreta para no caer de nuevo)\nCompruébalo\n(una pregunta cortita, parecida, para que responda en el chat; no des su respuesta)"}
+function anotarDuda(c){if(!c||!c.tema)return;const k=c.p+"|"+c.eje+"|"+c.tema;mutar(S=>{const d=S.dudas[k]=S.dudas[k]||{n:0};d.n++;d.u=hoy()})}
+function cajaTutor(mensajes,imagenes,ctx){ // conversación con streaming; ctx = tema, para anotar las dudas
+  let seg=0;if(ctx&&!ctx.sinInicial)anotarDuda(ctx);
+  const caja=el("div",{class:"chat"});const hist=mensajes.slice();
+  async function turno(){const out=el("div",{class:"tutor"},"Pensando…");caja.insertBefore(out,form);campo.disabled=true;enviar.disabled=true;
+    try{const r=await sample(hist,{onText:({text})=>{out.textContent=text},cache:false,images:(imagenes&&hist.length===1)?imagenes:undefined});out.textContent=r.text;hist.push({role:"assistant",content:r.text})}
+    catch(e){out.textContent=e&&e.code==="rate_limited"?"El tutor está con mucha demanda. Espera un minuto y vuelve a intentarlo.":e&&e.code==="not_granted"?"El código de acceso del tutor no es correcto. Revísalo en Progreso, en la sección Ajustes.":"No pude obtener la explicación. Revisa tu conexión y vuelve a intentarlo.";hist.pop()}
+    campo.disabled=false;enviar.disabled=false}
+  const campo=el("input",{type:"text",id:"chat-"+uid(),placeholder:"Responde o pregunta lo que no entendiste","aria-label":"Mensaje para el tutor"});
+  const enviar=el("button",{class:"btn",type:"submit"},"Enviar");
+  const form=el("form",{class:"row",onsubmit:ev=>{ev.preventDefault();const t=campo.value.trim();if(!t)return;campo.value="";if(ctx&&seg<2){seg++;anotarDuda(ctx)}caja.insertBefore(el("div",{class:"yo"},t),form);hist.push({role:"user",content:t});turno()}},el("div",{class:"grow"},campo),enviar);
+  caja.append(form);turno();return caja}
+
+/* ---------- generación de preguntas ---------- */
+function dificultad(p,eje){const s=S.stats[p+"|"+eje];if(!s||s.n<5)return"media";const r=s.ok/s.n;return r<.5?"básica a media, reforzando el concepto":r>.8?"alta, como las preguntas más difíciles de la PAES":"media"}
+function validar(q,p,eje,tema){if(!q||typeof q.enunciado!=="string"||!Array.isArray(q.opciones)||q.opciones.length!==4)return null;const c=Number(q.correcta);if(!(c>=0&&c<=3))return null;
+  const lista=PRUEBAS[p].temas[eje].map(t=>t[0]);
+  return{p,eje,tema:tema||(lista.includes(q.tema)?q.tema:""),texto:typeof q.texto==="string"&&q.texto.trim()?q.texto:"",enunciado:q.enunciado,opciones:q.opciones.map(String),correcta:c,explicacion:String(q.explicacion||""),porque:Array.isArray(q.porque)?q.porque.map(String):[]}}
+async function generar(p,eje,n,parecidaA,tema){const tl=PRUEBAS[p].temas[eje];const td=tema&&tl.find(t=>t[0]===tema);
+  const pr="Eres un constructor experto de preguntas para la PAES de Chile. Genera "+n+" pregunta"+(n>1?"s inéditas y distintas entre sí":" inédita")+" de selección múltiple.\nPrueba: "+PRUEBAS[p].n+". Eje: "+eje+".\nMarco: "+PRUEBAS[p].guia+"\n"+(td?"Tema: "+td[0]+" ("+td[1]+"). Todas las preguntas deben ser de este tema.":"Temas del eje según el temario DEMRE: "+tl.map(t=>t[0]+" ("+t[1]+")").join("; ")+". Reparte las preguntas entre estos temas, sin salirte de ellos, y en el campo tema escribe el nombre exacto del tema, tal como aparece antes del paréntesis.")+"\nDificultad: "+(P.desafio&&P.etapa==="cargando"?"progresiva, de media a alta, para demostrar dominio del tema":dificultad(p,eje))+"."+
+  (parecidaA?"\nDebe evaluar la misma habilidad y el mismo tipo de error que esta pregunta, con otros datos o contexto:\n"+parecidaA.enunciado:"")+
+  "\nEstilo: imita la redacción, el formato y el nivel de las pruebas oficiales PAES que publica el DEMRE, sin copiar preguntas existentes.\nReglas: contexto chileno y cotidiano cuando sirva; exactamente 4 opciones y una sola correcta; cada distractor debe nacer de un error típico de estudiantes; resuelve cada pregunta paso a paso antes de escribirla y comprueba que la opción correcta sea exacta y que ninguna otra pueda defenderse; varía la posición de la correcta; números en formato chileno (coma decimal); texto plano, sin markdown ni LaTeX, usando símbolos simples (x², √, a/b, ·)."+
+  "\nResponde SOLO con JSON válido de esta forma: {\"preguntas\":[{\"tema\":\"nombre del tema\",\"texto\":\"texto base solo si la pregunta lo necesita, si no cadena vacía\",\"enunciado\":\"...\",\"opciones\":[\"...\",\"...\",\"...\",\"...\"],\"correcta\":0,\"explicacion\":\"resolución breve paso a paso\",\"porque\":[\"qué error lleva a esta opción (o Correcta.)\",\"...\",\"...\",\"...\"]}]}";
+  let v=await sample.json(pr,{modelTier:"default",cache:false});
+  if(typeof v==="string"){const m=v.match(/\{[\s\S]*\}/);v=JSON.parse(m?m[0]:v)}
+  const arr=(v&&v.preguntas||[]).map(q=>validar(q,p,eje,tema)).filter(Boolean);if(!arr.length)throw new Error("sin preguntas");return arr}
+function deSemilla(p,eje,n){const a=shuffle(SEMILLA.filter(q=>q.p===p&&q.eje===eje)),b=shuffle(SEMILLA.filter(q=>q.p===p&&q.eje!==eje));return a.concat(b).slice(0,n).map(clone)}
+function ejeDebil(p){const con=PRUEBAS[p].ejes.map(e=>({e,s:S.stats[p+"|"+e]}));const sin=con.filter(x=>!x.s||x.s.n<3);if(sin.length)return sin[Math.floor(Math.random()*sin.length)].e;return con.sort((a,b)=>a.s.ok/a.s.n-b.s.ok/b.s.n)[0].e}
+
+/* ---------- vistas ---------- */
+const ruta=()=>["#hoy","#estudiar","#practicar","#tutor","#progreso","#plan"].includes(location.hash)?location.hash:"#hoy";
+const P={etapa:"inicio",p:"M1",eje:"",tema:"",qs:[],i:0,orden:[],elegida:null,ok:0,xp0:0,repaso:null,deSemilla:false};
+function render(){const r=ruta();document.querySelectorAll("nav a").forEach(a=>a.getAttribute("href")===r?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  const v=$("#vista");v.replaceChildren(...({"#hoy":vHoy,"#estudiar":vEstudiar,"#practicar":vPracticar,"#tutor":vTutor,"#progreso":vProgreso,"#plan":vPlan})[r]().filter(Boolean));pintarTop()}
+function barra(v,de,cls){return el("div",{class:"bar "+(cls||""),role:"progressbar","aria-valuenow":v,"aria-valuemax":de},el("i",{style:"width:"+Math.min(100,de?v/de*100:0)+"%"}))}
+function faseActual(){const h=hoy();return FASES.find(f=>h>=f.de&&h<=f.a)||(h<FASES[0].de?FASES[0]:FASES[FASES.length-1])}
+function diasPara(){const [y,m,d]=PAES_FECHA.split("-").map(Number);return Math.max(0,Math.round((new Date(y,m-1,d)-new Date(new Date().toDateString()))/864e5))}
+
+function vHoy(){const ms=misiones(S),t=sumaSemana(S),f=faseActual(),pendientes=L.errores.filter(e=>!e.resuelto).length;
+  const hechas=ms.filter(m=>m.v>=m.de).length;
+  const pl=planDia(hoy());const ir=p=>()=>{Object.assign(P,{etapa:"inicio",p,eje:"",tema:""});location.hash="#practicar"};
+  return[
+   el("section",{class:"card"},el("span",{class:"note"},"Hoy toca"),el("h2",null,textoDia(pl)),
+     pl.tipo==="descanso"?el("p",{class:"note"},"Día libre: descansar también es parte del plan y tu racha no se corta. Si igual quieres practicar, suma puntos."):
+     pl.tipo==="ensayo"?el("p",{class:"note"},"Rinde un ensayo completo con cronómetro y anota el puntaje en Progreso. Después revisa cada error con el tutor."):
+     pl.tipo==="repaso"?el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{location.hash="#progreso"}},"Ir a mi cuaderno de errores"),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Ver qué reforzar")):
+     pl.tipo==="estudio"?el("div",{class:"row"},pl.p.map(p=>el("button",{class:"btn ghost",onclick:ir(p)},"Practicar "+PRUEBAS[p].n)),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Qué estudiar")):null),
+   vDesafio(),
+   el("section",{class:"card"},
+     el("div",{class:"row"},el("h2",{class:"grow"},hechas===3?"Misiones de hoy: completas":"Misiones de hoy"),el("span",{class:"note"},hechas+" de 3")),
+     ms.map(m=>el("div",{class:"mision"},el("span",{class:"tick"+(m.v>=m.de?" done":"")},"✓"),el("div",{class:"grow"},el("div",{class:"row"},el("span",{class:"grow"},m.t),el("span",{class:"note"},m.v+"/"+m.de+" · +"+m.xp+" XP")),barra(m.v,m.de,m.v>=m.de?"ok":"")))),
+     el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{P.etapa="inicio";location.hash="#practicar"}},S.perfil.n?"Seguir practicando":"Empezar mi primera ronda"),
+       pendientes?el("button",{class:"btn ghost",onclick:()=>{location.hash="#progreso"}},"Repasar "+pendientes+(pendientes===1?" error":" errores")):null)),
+   el("section",{class:"card"},el("h2",null,"Metas de la semana"),
+     el("div",null,el("div",{class:"row"},el("span",{class:"grow"},"Días con la meta cumplida"),el("span",{class:"note"},t.dias+"/4")),barra(t.dias,4,"gold")),
+     Object.keys(META_SEM).map(p=>el("div",null,el("div",{class:"row"},el("span",{class:"grow"},PRUEBAS[p].n),el("span",{class:"note"},Math.min(t.p[p]||0,META_SEM[p])+"/"+META_SEM[p]+" preguntas")),barra(t.p[p]||0,META_SEM[p],(t.p[p]||0)>=META_SEM[p]?"ok":""))),
+     el("div",{class:"row"},el("span",{class:"note grow"},"Meta diaria: cuántas preguntas quieres responder cada día."),
+       [5,10,15,20].map(n=>el("button",{class:"chip","aria-pressed":String(S.perfil.metaDia===n),onclick:()=>{mutar(S=>{S.perfil.metaDia=n});render()}},n)))),
+   el("section",{class:"card"},el("div",{class:"tiles"},
+     el("div",{class:"tile"},el("div",{class:"big"},nf(diasPara())),el("small",null,"días para la PAES (fecha estimada, fines de noviembre de 2027)")),
+     el("div",{class:"tile"},el("div",{class:"big"},nf(S.perfil.n)),el("small",null,"preguntas respondidas")),
+     el("div",{class:"tile"},el("div",{class:"big"},S.perfil.n?Math.round(S.perfil.ok/S.perfil.n*100)+"%":"–"),el("small",null,"de aciertos"))),
+     el("div",{class:"fase now"},el("span",{class:"tag"},"Estás en la fase: "+f.t),el("h3",null,f.n),el("span",{class:"note"},f.d)))];}
+
+function vPracticar(){
+  if(X&&X.etapa)return vEnsayo();
+  if(P.etapa==="cargando")return[el("section",{class:"card"},el("div",{class:"row"},el("div",{class:"spin"}),el("h2",null,"Preparando tu ronda…")),el("p",{class:"note"},"El tutor está escribiendo preguntas nuevas de "+PRUEBAS[P.p].n+" · "+(P.tema||P.eje)+". Toma unos segundos."))];
+  if(P.etapa==="pregunta")return vPregunta();
+  if(P.etapa==="fin"){const gan=S.perfil.xp-P.xp0;return[el("section",{class:"card"},el("h2",null,P.desafio?(P.ok>=umbral()?"Desafío superado: "+P.desafio.t:"Desafío no superado: necesitabas "+umbral()+" buenas"):P.ok===P.qs.length?"Ronda perfecta":P.ok>=P.qs.length/2?"Buena ronda":"Ronda terminada"),
+     el("div",{class:"tiles"},el("div",{class:"tile"},el("div",{class:"big"},P.ok+"/"+P.qs.length),el("small",null,"correctas")),el("div",{class:"tile"},el("div",{class:"big"},"+"+gan),el("small",null,"XP en esta ronda"))),
+     P.ok<P.qs.length?el("p",{class:"note"},"Los errores quedaron en tu cuaderno (en Progreso). Si los repasas y aciertas, cada uno vale 15 XP."):null,
+     el("div",{class:"row"},P.desafio&&P.ok<umbral()?el("button",{class:"btn",onclick:()=>empezar(P.desafio)},"Reintentar desafío"):el("button",{class:"btn",onclick:()=>empezar()},"Otra ronda igual"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";render()}},"Cambiar de tema"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";location.hash="#hoy"}},"Ver mis misiones")))]}
+  const ejes=PRUEBAS[P.p].ejes;
+  return[el("section",{class:"card"},el("h2",null,"¿Qué practicamos?"),
+    el("div",{class:"row",role:"group","aria-label":"Prueba"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(P.p===p),onclick:()=>{P.p=p;P.eje="";P.tema="";render()}},PRUEBAS[p].n))),
+    el("div",{class:"row",role:"group","aria-label":"Eje"},el("button",{class:"chip","aria-pressed":String(P.eje===""),onclick:()=>{P.eje="";P.tema="";render()}},"Mi eje más débil"),
+      ejes.map(e=>{const s=S.stats[P.p+"|"+e];return el("button",{class:"chip","aria-pressed":String(P.eje===e),onclick:()=>{P.eje=e;P.tema="";render()}},e+(s&&s.n?" · "+Math.round(s.ok/s.n*100)+"%":""))})),
+    P.tema?el("div",{class:"row"},el("span",{class:"grow"},"Tema: "+P.tema),el("button",{class:"chip",onclick:()=>{P.tema="";render()}},"Quitar tema")):null,
+    el("p",{class:"note"},sample?"Cada ronda trae 5 preguntas nuevas, hechas a tu nivel en ese eje. Si fallas, el tutor te explica por qué.":"El tutor aún no está conectado, así que la ronda usa preguntas de muestra. Conéctalo en Progreso, en la sección Ajustes."),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>empezar()},"Empezar ronda de 5"))),vSimulado(),vOficial()]}
+async function empezar(des){P.desafio=des?{k:des.k,t:des.t}:null;const eje=P.eje||ejeDebil(P.p);P.etapa="cargando";P.ejeRonda=eje;const ejeSel=P.eje;P.eje=eje;render();P.eje=ejeSel;
+  let qs=null;P.deSemilla=false;if(sample){try{qs=await generar(P.p,eje,5,null,P.eje?P.tema:"")}catch(e){toast(e&&e.code==="rate_limited"?"Mucha demanda: usando preguntas de muestra":"No pude generar preguntas: usando las de muestra")}}
+  if(!qs){qs=deSemilla(P.p,eje,5);P.deSemilla=true}
+  Object.assign(P,{etapa:"pregunta",qs,i:0,ok:0,xp0:S.perfil.xp,repaso:null,elegida:null,orden:shuffle([0,1,2,3])});if(ruta()==="#practicar")render()}
+function repasar(err){Object.assign(P,{etapa:"pregunta",qs:[clone(err.q)],i:0,ok:0,xp0:S.perfil.xp,repaso:err.id,elegida:null,orden:shuffle([0,1,2,3]),deSemilla:false,p:err.q.p});location.hash="#practicar";render()}
+function vPregunta(){const q=P.qs[P.i],resp=P.elegida!==null,okIdx=P.orden.indexOf(q.correcta);
+  const ops=P.orden.map((orig,pos)=>el("button",{class:"op"+(resp?(pos===okIdx?" ok":pos===P.elegida?" bad":""):""),disabled:resp,onclick:()=>responder(pos)},el("b",null,"ABCD"[pos]),el("span",null,q.opciones[orig])));
+  const out=[el("section",{class:"card"},
+    el("div",{class:"row"},el("span",{class:"note grow"},(P.repaso?"Repaso · ":P.desafio?"Desafío especial · ":"")+PRUEBAS[q.p].n+" · "+(q.tema||q.eje)+(P.deSemilla?" · pregunta de muestra":"")),el("span",{class:"note"},(P.i+1)+" de "+P.qs.length)),
+    barra(P.i+(resp?1:0),P.qs.length),
+    q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),el("div",{class:"ops"},ops))];
+  if(resp){const bien=P.elegida===okIdx,orig=P.orden[P.elegida];
+    const mostrada=Object.assign({},q,{opciones:P.orden.map(o=>q.opciones[o]),correcta:okIdx});
+    const zona=el("div",{class:"chat"});
+    const fb=el("div",{class:"fb "+(bien?"ok":"bad")},el("strong",null,bien?"¡Correcta!":"No era esa. Veamos por qué."),
+      !bien&&q.porque[orig]&&!/^correcta/i.test(q.porque[orig])?el("div",null,el("b",null,"Tu opción ("+"ABCD"[P.elegida]+"): "),q.porque[orig]):null,
+      q.explicacion?el("div",null,el("b",null,"Resolución: "),q.explicacion):null);
+    const sig=el("button",{class:"btn",onclick:()=>{if(P.i+1<P.qs.length){P.i++;P.elegida=null;P.orden=shuffle([0,1,2,3])}else P.etapa=P.repaso?"inicio":"fin";if(P.repaso&&P.etapa==="inicio"){P.repaso=null;location.hash="#progreso"}cerrarDesafio();render();scrollTo(0,0)}},P.i+1<P.qs.length?"Siguiente pregunta":P.repaso?"Volver al cuaderno":"Ver resultado");
+    const acciones=el("div",{class:"row"},sig,
+      sample?el("button",{class:"btn ghost",onclick:ev=>{ev.target.remove();zona.append(cajaTutor([{role:"user",content:bien?TUTOR+"\n\nEl estudiante respondió bien esta pregunta pero quiere entenderla mejor.\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+mostrada.enunciado+"\n"+letras(mostrada)+"\nCorrecta: "+"ABCD"[okIdx]+"\n\nExplica en pocas líneas la idea clave, por qué las otras opciones tientan y un atajo para resolverla más rápido. Termina invitándolo a preguntar.":promptError(mostrada,P.elegida)}],null,q))}},bien?"Quiero entenderla mejor":"Explícamelo paso a paso"):null);
+    out.push(el("section",{class:"card"},fb,acciones,zona))}
+  return out}
+function responder(pos){const q=P.qs[P.i],bien=P.orden[pos]===q.correcta;P.elegida=pos;if(bien)P.ok++;
+  conFestejo(registrar(q,bien,!!P.repaso));
+  if(!bien&&!P.repaso)listaAdd("errores",LS.err,{id:uid(),ts:Date.now(),q:clone(q),elegida:P.orden[pos],resuelto:false,local:!dbListo||undefined});
+  if(bien&&P.repaso)listaUpd("errores",LS.err,P.repaso,{resuelto:true});
+  render()}
+
+/* ---------- Ensayo oficial (PDF del DEMRE + cronómetro + corrección) ---------- */
+const DUR={M1:[65,140],M2:[55,140],CL:[65,150],CI:[80,160]};
+const Z={p:"M1",fin:0,resto:0,malas:{}};
+const restoMs=()=>Z.fin?Math.max(0,Z.fin-Date.now()):(Z.resto||DUR[Z.p][1]*60000);
+const reloj=ms=>{const t=Math.round(ms/1000);return Math.floor(t/3600)+":"+pad(Math.floor(t%3600/60))+":"+pad(t%60)};
+setInterval(()=>{if(Z.fin&&Date.now()>=Z.fin){Z.fin=0;Z.resto=1;toast("Se acabó el tiempo del ensayo");if(ruta()==="#practicar"&&P.etapa==="inicio")render()}const e=$("#crono");if(e)e.textContent=reloj(restoMs());if(X&&X.etapa==="curso"){if(Date.now()>=X.fin){toast("Se acabó el tiempo del ensayo");entregar()}else{const x=$("#xcrono");if(x)x.textContent=reloj(X.fin-Date.now())}}},1000);
+function vOficial(){const [N,min]=DUR[Z.p],malas=Object.keys(Z.malas).length;
+  const pu=el("input",{type:"number",id:"of-puntaje",min:"100",max:"1000",placeholder:"Opcional"});
+  return el("section",{class:"card"},el("h2",null,"Ensayo oficial en PDF"),
+    el("p",{class:"note"},"El DEMRE publica las pruebas oficiales ya rendidas y los modelos de prueba, con sus claves. Son la mejor forma de conocer el estilo real de las preguntas. Descarga el PDF, ríndelo con este cronómetro y corrige aquí."),
+    el("div",{class:"row"},el("a",{class:"btn ghost",href:"https://demre.cl/paes",target:"_blank",rel:"noopener"},"Abrir demre.cl/paes"),el("span",{class:"note grow"},"Busca Pruebas oficiales y Modelos de prueba, en Publicaciones.")),
+    el("div",{class:"row",role:"group","aria-label":"Prueba del ensayo"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(Z.p===p),disabled:!!Z.fin,onclick:()=>{Z.p=p;Z.resto=0;Z.malas={};render()}},PRUEBAS[p].n))),
+    el("div",{class:"row"},el("div",{class:"big",id:"crono"},reloj(restoMs())),el("span",{class:"note grow"},N+" preguntas · "+Math.floor(min/60)+" h "+(min%60)+" min"),
+      el("button",{class:"btn",onclick:()=>{if(Z.fin){Z.resto=Math.max(1,Z.fin-Date.now());Z.fin=0}else{Z.fin=Date.now()+(Z.resto>1?Z.resto:min*60000)}render()}},Z.fin?"Pausar":Z.resto>1?"Seguir":"Iniciar"),
+      el("button",{class:"btn ghost",onclick:()=>{Z.fin=0;Z.resto=0;render()}},"Reiniciar")),
+    el("h3",null,"Corrección"),el("p",{class:"note"},"Con la clave oficial en mano, toca los números de las preguntas que fallaste u omitiste."),
+    el("div",{class:"nums"},Array.from({length:N},(_,i)=>el("button",{class:"num","aria-pressed":String(!!Z.malas[i+1]),"aria-label":"Pregunta "+(i+1),onclick:ev=>{if(Z.malas[i+1])delete Z.malas[i+1];else Z.malas[i+1]=1;ev.currentTarget.setAttribute("aria-pressed",String(!!Z.malas[i+1]));$("#of-res").textContent=(N-Object.keys(Z.malas).length)+" buenas de "+N}},i+1))),
+    el("div",{class:"row"},el("b",{id:"of-res",class:"grow"},(N-malas)+" buenas de "+N),el("label",{for:"of-puntaje",style:"max-width:150px"},"Puntaje (tabla DEMRE)",pu)),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const v=Number(pu.value);if(pu.value&&!(v>=100&&v<=1000)){toast("El puntaje va entre 100 y 1.000");return}
+      if(L.ensayos.some(e=>e.fecha===hoy()&&e.p===Z.p)){toast("Ya registraste un ensayo de esta prueba hoy");return}
+      const m=Object.keys(Z.malas).map(Number).sort((a,b)=>a-b);
+      listaAdd("ensayos",LS.ens,{id:uid(),ts:Date.now(),fecha:hoy(),p:Z.p,puntaje:pu.value?v:null,buenas:N-m.length,total:N,malas:m,local:!dbListo||undefined});
+      conFestejo(S=>{S.perfil.ensayos=(S.perfil.ensayos||0)+1;S.perfil.xp+=40;cerrar(S)});Z.malas={};Z.fin=0;Z.resto=0;toast("Ensayo guardado. Lleva tus errores al Tutor");render()}},"Guardar ensayo (+40 XP)")),
+    el("p",{class:"note"},"Después abre el Tutor y sube una foto de cada pregunta que fallaste para que te explique el error. Los ensayos guardados quedan en Progreso."))}
+/* ---------- Ensayo simulado dentro de la app ---------- */
+const LSX="rutapaes.ensayo.v1";const Y={p:"M1",n:15};
+let X=lsGet(LSX,null);if(X&&X.etapa==="curso"&&X.qs&&X.qs.length){X.cargando=false;X.total=X.qs.length;X.conf=false}else X=null;
+const guardaX=()=>lsSet(LSX,X&&X.etapa==="curso"?X:null);
+function mezclar(q){const o=shuffle([0,1,2,3]);return Object.assign({},q,{opciones:o.map(i=>q.opciones[i]),porque:o.map(i=>q.porque[i]||""),correcta:o.indexOf(q.correcta)})}
+async function iniciarEnsayo(p,n){const [N,min]=DUR[p],ejes=PRUEBAS[p].ejes,lotes=[];for(let k=0,j=0;k<n;k+=5,j++)lotes.push({eje:ejes[j%ejes.length],c:Math.min(5,n-k)});
+  X={etapa:"cargando",p,n,total:n,qs:[],resp:[],marcas:{},i:0,ini:0,fin:0,ms:Math.round(min*60000*n/N),cargando:true};render();scrollTo(0,0);
+  const mio=X;let idx=0;
+  const obrero=async()=>{while(idx<lotes.length&&X===mio&&X.etapa!=="fin"){const l=lotes[idx++];let qs=null;
+    for(let t=0;t<2&&!qs&&X===mio;t++){try{qs=await generar(p,l.eje,l.c)}catch(e){await new Promise(r=>setTimeout(r,e&&e.code==="rate_limited"?8000:2500))}}
+    if(X!==mio||X.etapa==="fin")return;if(!qs)continue;
+    const esperaba=X.etapa==="cargando"||X.i>=X.qs.length;qs.slice(0,l.c).forEach(q=>{X.qs.push(mezclar(q));X.resp.push(-1)});
+    if(X.etapa==="cargando"){X.etapa="curso";X.ini=Date.now();X.fin=X.ini+X.ms}guardaX();
+    if(ruta()==="#practicar"){if(esperaba)render();else{const e=$("#xcarga");if(e)e.textContent="Cargando preguntas: "+X.qs.length+" de "+X.n}}}};
+  await Promise.all([obrero(),obrero()]);if(X!==mio||X.etapa==="fin")return;
+  X.cargando=false;X.total=X.qs.length;if(!X.qs.length){X=null;toast("No pude preparar el ensayo. Intenta de nuevo en unos minutos")}else{guardaX();if(X.i>=X.total)X.i=X.total-1}
+  if(ruta()==="#practicar")render()}
+function entregar(){if(!X||X.etapa!=="curso")return;const qs=X.qs,resp=X.resp;X.etapa="fin";X.total=qs.length;X.usado=Math.min(X.ms,Date.now()-X.ini);X.conf=false;lsSet(LSX,null);
+  X.buenas=qs.filter((q,i)=>resp[i]===q.correcta).length;
+  conFestejo(S=>{qs.forEach((q,i)=>registrar(q,resp[i]===q.correcta,false)(S));S.perfil.ensayos=(S.perfil.ensayos||0)+1;S.perfil.xp+=40;cerrar(S)});
+  const malas=qs.map((q,i)=>({q,i})).filter(x=>resp[x.i]!==x.q.correcta);
+  (async()=>{for(const x of malas){const it={id:uid(),ts:Date.now(),q:clone(x.q),elegida:resp[x.i],resuelto:false};L.errores.unshift(it);if(db&&!soloLectura){try{await db.doc("errores/"+it.id).set(clone(it))}catch(e){}}}lsSet(LS.err,L.errores)})();
+  listaAdd("ensayos",LS.ens,{id:uid(),ts:Date.now(),fecha:hoy(),p:X.p,puntaje:null,buenas:X.buenas,total:qs.length,simulado:true,local:!dbListo||undefined});
+  if(ruta()==="#practicar")render();scrollTo(0,0)}
+function vSimulado(){const [N,min]=DUR[Y.p],t=n=>{const m=Math.round(min*n/N);return m>=60?Math.floor(m/60)+" h "+(m%60)+" min":m+" min"};
+  return el("section",{class:"card"},el("h2",null,"Ensayo simulado"),
+    el("p",{class:"note"},"Un ensayo completo aquí mismo, en el teléfono o el computador: preguntas nuevas al estilo PAES, con tiempo real, sin ayudas hasta que entregues. Al final ves tu resultado y el tutor te explica cada error."),
+    el("div",{class:"row",role:"group","aria-label":"Prueba del ensayo simulado"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(Y.p===p),onclick:()=>{Y.p=p;if(Y.n>30)Y.n=DUR[p][0];render()}},PRUEBAS[p].n))),
+    el("div",{class:"row",role:"group","aria-label":"Largo del ensayo"},[[15,"Mini"],[30,"Medio"],[N,"Completo"]].map(o=>el("button",{class:"chip","aria-pressed":String(Y.n===o[0]),onclick:()=>{Y.n=o[0];render()}},o[1]+" · "+o[0]+" preguntas · "+t(o[0])))),
+    sample?el("div",{class:"row"},el("button",{class:"btn",onclick:()=>iniciarEnsayo(Y.p,Y.n)},"Empezar ensayo")):el("p",{class:"note"},"El ensayo simulado necesita el tutor. Conéctalo en Progreso, en la sección Ajustes."),
+    el("p",{class:"note"},"Las preguntas las escribe la IA imitando las oficiales; no son preguntas del DEMRE. Si cierras la app, el ensayo queda guardado en este dispositivo y el reloj sigue corriendo."))}
+function vEnsayo(){
+  if(X.etapa==="cargando")return[el("section",{class:"card"},el("div",{class:"row"},el("div",{class:"spin"}),el("h2",null,"Preparando tu ensayo…")),el("p",{class:"note"},"El cronómetro parte cuando aparezca la primera pregunta."),el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{X=null;render()}},"Cancelar")))];
+  if(X.etapa==="fin")return vResultado();
+  const q=X.qs[X.i],sin=X.resp.filter(r=>r<0).length+(X.cargando?X.n-X.qs.length:0),ir=k=>()=>{X.i=k;X.conf=false;guardaX();render();scrollTo(0,0)};
+  const tope=X.cargando?X.n:X.total;
+  return[el("section",{class:"card pega"},el("div",{class:"row"},el("div",{class:"big",id:"xcrono"},reloj(Math.max(0,X.fin-Date.now()))),el("span",{class:"note grow"},PRUEBAS[X.p].n+" · pregunta "+(X.i+1)+" de "+tope),
+      X.conf?null:el("button",{class:"btn ghost",onclick:()=>{X.conf=true;render()}},"Entregar")),
+      X.cargando?el("span",{class:"note",id:"xcarga"},"Cargando preguntas: "+X.qs.length+" de "+X.n):null,
+      X.conf?el("div",{class:"row"},el("span",{class:"grow"},sin?"Te quedan "+sin+" sin responder. ¿Entregar igual?":"¿Entregar el ensayo?"),el("button",{class:"btn",onclick:entregar},"Sí, entregar"),el("button",{class:"btn ghost",onclick:()=>{X.conf=false;render()}},"Seguir")):null),
+    q?el("section",{class:"card"},q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),
+      el("div",{class:"ops"},q.opciones.map((o,k)=>el("button",{class:"op"+(X.resp[X.i]===k?" sel":""),"aria-pressed":String(X.resp[X.i]===k),onclick:()=>{X.resp[X.i]=X.resp[X.i]===k?-1:k;guardaX();render()}},el("b",null,"ABCD"[k]),el("span",null,o)))),
+      el("div",{class:"row"},el("button",{class:"btn ghost",disabled:X.i===0,onclick:ir(X.i-1)},"Anterior"),el("button",{class:"chip","aria-pressed":String(!!X.marcas[X.i]),onclick:()=>{if(X.marcas[X.i])delete X.marcas[X.i];else X.marcas[X.i]=1;guardaX();render()}},"Marcar para revisar"),el("span",{class:"grow"}),
+        X.i+1<tope?el("button",{class:"btn",onclick:ir(X.i+1)},"Siguiente"):el("button",{class:"btn",onclick:()=>{X.conf=true;render();scrollTo(0,0)}},"Terminar"))):
+      el("section",{class:"card"},el("div",{class:"row"},el("div",{class:"spin"}),el("span",null,"Estamos preparando la siguiente pregunta…")),el("div",{class:"row"},el("button",{class:"btn ghost",onclick:ir(Math.max(0,X.qs.length-1))},"Volver a las anteriores"))),
+    el("section",{class:"card"},el("h3",null,"Hoja de respuestas"),el("div",{class:"nums"},X.qs.map((_,k)=>el("button",{class:"num"+(X.resp[k]>=0?" r":"")+(X.marcas[k]?" m":"")+(k===X.i?" a":""),"aria-label":"Pregunta "+(k+1)+(X.resp[k]>=0?", respondida":", sin responder"),onclick:ir(k)},k+1))),
+      el("p",{class:"note"},"Azul: respondida. Borde dorado: marcada para revisar."))]}
+function vResultado(){const pct=Math.round(X.buenas/X.total*100),m=Math.round(X.usado/60000),porEje={};
+  X.qs.forEach((q,i)=>{const e=porEje[q.eje]=porEje[q.eje]||{n:0,ok:0};e.n++;if(X.resp[i]===q.correcta)e.ok++});
+  const malas=X.qs.map((q,i)=>({q,i})).filter(x=>X.resp[x.i]!==x.q.correcta);
+  return[el("section",{class:"card"},el("h2",null,pct>=80?"Gran ensayo":pct>=50?"Ensayo entregado":"Ensayo entregado: hay harto que ganar"),
+    el("div",{class:"tiles"},el("div",{class:"tile"},el("div",{class:"big"},X.buenas+"/"+X.total),el("small",null,"buenas")),el("div",{class:"tile"},el("div",{class:"big"},pct+"%"),el("small",null,"de aciertos")),el("div",{class:"tile"},el("div",{class:"big"},m+" min"),el("small",null,"usados de "+Math.round(X.ms/60000)))),
+    Object.keys(porEje).map(e=>el("div",null,el("div",{class:"row"},el("span",{class:"grow"},e),el("span",{class:"note"},porEje[e].ok+"/"+porEje[e].n)),barra(porEje[e].ok,porEje[e].n,porEje[e].ok/porEje[e].n>=.7?"ok":""))),
+    el("p",{class:"note"},"Este ensayo no entrega puntaje PAES: la escala oficial sale de la tabla del DEMRE para cada prueba. Quedó guardado en Progreso, y los errores, en tu cuaderno."),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{X=null;render();scrollTo(0,0)}},"Cerrar ensayo"),el("button",{class:"btn ghost",onclick:()=>{X=null;location.hash="#estudiar"}},"Ver qué reforzar"))),
+   malas.length?el("section",{class:"card"},el("h2",null,"Revisa tus errores"),malas.map(x=>{const r=X.resp[x.i],zona=el("div",{class:"chat"});
+     return el("details",{class:"rev"},el("summary",null,"Pregunta "+(x.i+1)+" · "+(x.q.tema||x.q.eje)),x.q.texto?el("div",{class:"texto"},x.q.texto):null,el("div",{class:"enun"},x.q.enunciado),
+       el("div",{class:"ops"},x.q.opciones.map((o,k)=>el("div",{class:"op"+(k===x.q.correcta?" ok":k===r?" bad":"")},el("b",null,"ABCD"[k]),el("span",null,o)))),
+       el("div",{class:"fb bad"},el("div",null,r<0?"La dejaste sin responder.":x.q.porque[r]&&!/^correcta/i.test(x.q.porque[r])?"Tu opción ("+"ABCD"[r]+"): "+x.q.porque[r]:"Marcaste "+"ABCD"[r]+"."),x.q.explicacion?el("div",null,el("b",null,"Resolución: "),x.q.explicacion):null),
+       sample?el("div",{class:"row"},el("button",{class:"btn ghost",onclick:ev=>{ev.target.remove();zona.append(cajaTutor([{role:"user",content:promptError(x.q,r)}],null,x.q))}},"Explícamelo paso a paso")):null,zona)})):null]}
+let T={caja:null};
+function vTutor(){if(!sample)return[vAjustes()];
+  if(T.caja)return[el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Tutor"),el("button",{class:"btn ghost",onclick:()=>{T.caja=null;render()}},"Revisar otro ejercicio")),T.caja)];
+  const enun=el("textarea",{id:"tu-enun",placeholder:"Copia aquí el enunciado y las alternativas"});
+  const mio=el("textarea",{id:"tu-mio",placeholder:"Qué marcaste y cómo lo resolviste. Mientras más detalle, mejor encuentro el error."});
+  const foto=puedeImg?el("input",{type:"file",id:"tu-foto",accept:"image/png,image/jpeg,image/webp"}):null;
+  return[el("section",{class:"card"},el("h2",null,"Trae un ejercicio que te salió mal"),
+    el("p",{class:"note"},"De un ensayo, del colegio o de una guía. El tutor busca dónde se torció tu razonamiento y te lo explica."),
+    el("label",{for:"tu-enun"},"El ejercicio",enun),el("label",{for:"tu-mio"},"Tu respuesta o desarrollo",mio),
+    foto?el("label",{for:"tu-foto"},"O sube una foto del ejercicio y de tu desarrollo",foto):null,
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const a=enun.value.trim(),b=mio.value.trim(),f=foto&&foto.files[0];if(!a&&!f){toast("Escribe el ejercicio o sube una foto");return}
+      const msg=TUTOR+"\n\nEl estudiante trae un ejercicio propio"+(f?" (adjunta una foto)":"")+".\n\nEjercicio:\n"+(a||"(está en la foto)")+"\n\nSu respuesta o desarrollo:\n"+(b||"(no escribió su desarrollo"+(f?"; revisa si aparece en la foto":"")+")")+"\n\nPrimero resuelve el ejercicio tú mismo. Luego responde con estos títulos, cada uno en su línea: Dónde estuvo el error / Paso a paso / Para la próxima / Compruébalo (una pregunta cortita parecida, sin dar la respuesta). Si no escribió su desarrollo, explica los errores más comunes en este tipo de ejercicio. Si falta información para resolverlo, pídela.";
+      T.caja=cajaTutor([{role:"user",content:msg}],f?[f]:null);render();if(a)clasificar(a)}},"Revisar con el tutor")))]}
+
+/* ---------- Ajustes (solo en la versión independiente) ---------- */
+function vAjustes(){const c=window.RutaTutor.config();
+  const u=el("input",{type:"text",id:"aj-url",value:c.url||"",placeholder:"https://ruta-paes-tutor.tu-cuenta.workers.dev",inputmode:"url",autocapitalize:"off",autocomplete:"off"});
+  const k=el("input",{type:"text",id:"aj-cod",value:c.codigo||"",placeholder:"El código que definiste en el Worker",autocapitalize:"off",autocomplete:"off"});
+  const est=el("span",{class:"note"},sample?"Tutor conectado.":"Tutor sin conectar.");
+  const mk=el("input",{type:"checkbox",id:"aj-mirar",checked:!!c.mirar});
+  const resp=el("textarea",{id:"aj-resp",placeholder:"Pega aquí un respaldo para restaurarlo"});let conf=false;
+  return el("section",{class:"card"},el("h2",null,"Ajustes"),el("h3",null,"Conexión del tutor"),
+    el("p",{class:"note"},"El tutor, las preguntas nuevas y los ensayos simulados usan la API de Claude a través de tu Worker. Se configura una sola vez en cada dispositivo."),
+    el("label",{for:"aj-url"},"Dirección del Worker",u),el("label",{for:"aj-cod"},"Código de acceso",k),
+    el("label",{class:"check",for:"aj-mirar"},mk,"Este dispositivo solo mira el avance (para el papá o la mamá)"),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:async()=>{if(!/^https:\/\//.test(u.value.trim())){est.textContent="La dirección debe empezar con https://";return}
+      est.textContent="Probando la conexión…";window.RutaTutor.guardar(u.value.trim(),k.value.trim(),mk.checked);if(!mk.checked)aviso("");
+      try{await window.RutaTutor.probar();sample=window.RutaTutor.sample;puedeImg=true;toast("Tutor conectado");render();nubeBajar()}
+      catch(e){sample=null;est.textContent=e&&e.code==="not_granted"?"El código de acceso no coincide con el del Worker.":e&&e.code==="rate_limited"?"El tutor está con mucha demanda. Prueba de nuevo en un minuto.":"No pude conectar. Revisa la dirección y tu conexión a internet."}}},"Guardar y probar"),est),
+    el("h3",null,"Avance en la nube"),el("p",{class:"note",id:"aj-nube"},textoNube()),
+    el("p",{class:"note"},"El avance se guarda en este dispositivo y, si el Worker tiene el almacén AVANCE, también en la nube. Para verlo desde otro equipo, abre la app ahí, conecta el mismo Worker y marca la casilla de solo mirar."),
+    el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{nubeEstado="";pintarNube();nubeBajar()}},"Actualizar ahora")),
+    el("h3",null,"Respaldo manual"),
+    el("p",{class:"note"},"Copia un respaldo si quieres guardarlo aparte (por ejemplo, enviártelo por WhatsApp) y pégalo aquí para recuperarlo."),
+    el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{const t=JSON.stringify({v:1,e:S,err:L.errores,ens:L.ensayos});const alt=()=>{resp.value=t;resp.select();toast("Copia el texto del cuadro de abajo")};
+      try{navigator.clipboard.writeText(t).then(()=>toast("Respaldo copiado"),alt)}catch(e){alt()}}},"Copiar respaldo")),
+    el("label",{for:"aj-resp"},"Restaurar",resp),
+    el("div",{class:"row"},el("button",{class:"btn ghost",onclick:ev=>{let o;try{o=JSON.parse(resp.value);if(!o||!o.e||!o.e.perfil)throw 0}catch(e){toast("Ese respaldo no es válido");return}
+      if(!conf){conf=true;ev.currentTarget.textContent="Confirmar: reemplaza mi avance actual";return}
+      S=normal(o.e);L.errores=Array.isArray(o.err)?o.err:[];L.ensayos=Array.isArray(o.ens)?o.ens:[];lsSet(LS.e,S);lsSet(LS.err,L.errores);lsSet(LS.ens,L.ensayos);toast("Avance restaurado");render()}},"Restaurar respaldo")))}
+function vProgreso(){const out=[];
+  out.push(el("section",{class:"card"},el("h2",null,"Aciertos por eje"),S.perfil.n?null:el("p",{class:"note"},"Todavía no hay respuestas. Después de tu primera ronda aquí verás qué ejes dominas y cuáles reforzar."),
+    Object.keys(PRUEBAS).map(p=>{const filas=PRUEBAS[p].ejes.map(e=>({e,s:S.stats[p+"|"+e]})).filter(x=>x.s&&x.s.n);if(!filas.length)return null;
+      return el("div",null,el("h3",null,PRUEBAS[p].n),filas.map(x=>{const r=x.s.ok/x.s.n;return el("div",null,el("div",{class:"row"},el("span",{class:"grow"},x.e),el("span",{class:"note"},Math.round(r*100)+"% · "+x.s.n+" resp.")),barra(x.s.ok,x.s.n,r>=.7?"ok":""))}))})));
+  const pend=L.errores.filter(e=>!e.resuelto),res=L.errores.length-pend.length;
+  out.push(el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Cuaderno de errores"),el("span",{class:"note"},pend.length+" pendientes · "+res+" corregidos")),
+    pend.length?null:el("p",{class:"note"},L.errores.length?"No tienes errores pendientes. Así se hace.":"Cada pregunta que falles queda guardada aquí para repasarla después. Corregir un error vale 15 XP."),
+    pend.slice(0,30).map(e=>el("div",{class:"row"},el("div",{class:"grow"},el("div",{class:"note"},PRUEBAS[e.q.p].n+" · "+e.q.eje),el("div",null,e.q.enunciado.length>110?e.q.enunciado.slice(0,110)+"…":e.q.enunciado)),el("button",{class:"btn ghost",onclick:()=>repasar(e)},"Repasar")))));
+  out.push(vEnsayos());
+  out.push(el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Logros"),el("span",{class:"note"},Object.keys(S.perfil.logros).length+" de "+LOGROS.length)),
+    el("div",{class:"logros"},LOGROS.map(l=>el("div",{class:"logro"+(S.perfil.logros[l.id]?" on":"")},el("b",null,l.n),l.d)))));
+  out.push(vAjustes());
+  return out}
+function vEnsayos(){const ens=L.ensayos.slice().sort((a,b)=>a.fecha<b.fecha?-1:1),meta=S.perfil.metaPuntaje;
+  const fe=el("input",{type:"date",id:"en-fecha",value:hoy()}),pr=el("select",{id:"en-prueba"},Object.keys(PRUEBAS).map(p=>el("option",{value:p},PRUEBAS[p].n))),pu=el("input",{type:"number",id:"en-puntaje",min:"100",max:"1000",placeholder:"100 a 1.000"});
+  const mt=el("input",{type:"number",id:"en-meta",min:"100",max:"1000",value:meta,onchange:ev=>{const v=Number(ev.target.value);if(v>=100&&v<=1000){mutar(S=>{S.perfil.metaPuntaje=v});render()}}});
+  return el("section",{class:"card"},el("h2",null,"Ensayos"),
+    el("p",{class:"note"},"Aquí quedan los ensayos simulados de la app y los que rindas afuera (DEMRE, Puntaje Nacional u otro). Anota el puntaje de esos para verlos contra tu meta, la línea punteada."),
+    ens.some(e=>e.puntaje)?grafico(ens.filter(e=>e.puntaje),meta):null,
+    el("div",{class:"row"},el("label",{class:"grow",for:"en-fecha"},"Fecha",fe),el("label",{class:"grow",for:"en-prueba"},"Prueba",pr),el("label",{class:"grow",for:"en-puntaje"},"Puntaje",pu)),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const v=Number(pu.value);if(!(v>=100&&v<=1000)||!fe.value){toast("El puntaje va entre 100 y 1.000");return}
+        if(L.ensayos.some(e=>e.fecha===fe.value&&e.p===pr.value)){toast("Ya registraste ese ensayo ese día");return}
+        listaAdd("ensayos",LS.ens,{id:uid(),ts:Date.now(),fecha:fe.value,p:pr.value,puntaje:v,local:!dbListo||undefined});conFestejo(S=>{S.perfil.ensayos=(S.perfil.ensayos||0)+1;S.perfil.xp+=40;cerrar(S)});render()}},"Registrar ensayo (+40 XP)"),
+      el("label",{for:"en-meta",style:"max-width:170px"},"Mi meta de puntaje",mt)),
+    el("p",{class:"note"},"La meta parte en 890, el promedio que pide Ingeniería en la UC según la hoja de ruta (con el supuesto de 950 en NEM y Ranking). Para la U. de Chile son cerca de 800. Ajústala cuando tengas el NEM real."),
+    ens.length?el("div",{class:"scroll"},el("table",null,el("thead",null,el("tr",null,el("th",null,"Fecha"),el("th",null,"Prueba"),el("th",null,"Buenas"),el("th",null,"Puntaje"),el("th",null,""))),
+      el("tbody",null,ens.slice().reverse().map(e=>el("tr",null,el("td",null,e.fecha.split("-").reverse().join("-")),el("td",null,PRUEBAS[e.p]?PRUEBAS[e.p].n:e.p),el("td",null,e.total?e.buenas+"/"+e.total:"–"),el("td",null,e.puntaje?nf(e.puntaje):"–"),el("td",null,el("button",{class:"chip",onclick:()=>{listaDel("ensayos",LS.ens,e.id);render()}},"Borrar"))))))):null)}
+function grafico(ens,meta){const NS="http://www.w3.org/2000/svg",W=640,H=220,m={l:40,r:12,t:12,b:24};const sv=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
+  const svg=sv("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Puntajes de ensayos en el tiempo",style:"width:100%;height:auto"});
+  const vals=ens.map(e=>e.puntaje).concat(meta),lo=Math.max(100,Math.floor((Math.min(...vals)-50)/100)*100),hi=Math.min(1000,Math.ceil((Math.max(...vals)+30)/100)*100);
+  const ts=ens.map(e=>new Date(e.fecha).getTime()),t0=Math.min(...ts),t1=Math.max(...ts);
+  const X=t=>m.l+(t1===t0?.5:(t-t0)/(t1-t0))*(W-m.l-m.r),Y=v=>m.t+(hi-v)/(hi-lo)*(H-m.t-m.b);
+  for(let v=lo;v<=hi;v+=100){svg.append(sv("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:"var(--line)"}),sv("text",{x:m.l-6,y:Y(v)+4,"text-anchor":"end","font-size":11,fill:"var(--muted)"},v))}
+  svg.append(sv("line",{x1:m.l,x2:W-m.r,y1:Y(meta),y2:Y(meta),stroke:"var(--gold)","stroke-width":2,"stroke-dasharray":"6 5"}),sv("text",{x:W-m.r,y:Y(meta)-5,"text-anchor":"end","font-size":11,"font-weight":700,fill:"var(--gold)"},"Meta "+meta));
+  const col={M1:"var(--accent)",M2:"var(--hot)",CL:"var(--ok)",CI:"var(--muted)"};let lx=m.l;
+  Object.keys(PRUEBAS).forEach(p=>{const s=ens.filter(e=>e.p===p);if(!s.length)return;
+    if(s.length>1)svg.append(sv("polyline",{points:s.map(e=>X(new Date(e.fecha).getTime())+","+Y(e.puntaje)).join(" "),fill:"none",stroke:col[p],"stroke-width":2.5}));
+    s.forEach((e,i)=>svg.append(sv("circle",{cx:X(new Date(e.fecha).getTime()),cy:Y(e.puntaje),r:i===s.length-1?5.5:3.5,fill:col[p]})));
+    svg.append(sv("circle",{cx:lx+5,cy:H-8,r:4,fill:col[p]}),sv("text",{x:lx+13,y:H-4,"font-size":11,fill:"var(--muted)"},PRUEBAS[p].n));lx+=PRUEBAS[p].n.length*6.2+30});
+  return svg}
+
+/* ---------- Estudiar ---------- */
+const E={p:"M1",lec:null};
+function estadoTema(p,eje,t){const s=S.temas[p+"|"+eje+"|"+t];if(!s||!s.n)return{e:"Sin practicar",c:""};const r=s.ok/s.n;const d=Math.round(r*100)+"% en "+s.n;
+  return s.n>=5&&r>=.8?{e:"Dominado · "+d,c:"okp"}:s.n>=3&&r<.6?{e:"Reforzar · "+d,c:"badp"}:{e:"En progreso · "+d,c:"midp"}}
+function todosTemas(ps){const o=[];(ps||Object.keys(PRUEBAS)).forEach(p=>PRUEBAS[p].ejes.forEach(eje=>PRUEBAS[p].temas[eje].forEach(t=>o.push({p,eje,t:t[0],d:t[1],s:S.temas[p+"|"+eje+"|"+t[0]]}))));return o}
+function filaTema(x,conPrueba){const es=estadoTema(x.p,x.eje,x.t);
+  return el("div",{class:"tema"},el("div",{class:"grow"},el("div",{class:"row"},el("b",null,x.t),el("span",{class:"est "+es.c},es.e)),el("div",{class:"note"},(conPrueba?PRUEBAS[x.p].n+" · "+x.eje+" · ":"")+x.d),x.mot?el("div",{class:"note"},"Por qué: "+x.mot+"."):null),
+    el("div",{class:"row"},sample?el("button",{class:"chip",onclick:()=>abrirLeccion(x)},"Lección"):null,
+      el("button",{class:"chip",onclick:()=>{Object.assign(P,{p:x.p,eje:x.eje,tema:x.t});location.hash="#practicar";empezar()}},"Practicar")))}
+function abrirLeccion(x){E.lec={x,caja:cajaTutor([{role:"user",content:TUTOR+"\n\nHaz una mini lección de \""+x.t+"\" ("+x.d+") para la PAES de "+PRUEBAS[x.p].n+", eje "+x.eje+". Usa estos títulos, cada uno en su propia línea: La idea clave (3 o 4 líneas) / Ejemplo resuelto (un ejercicio tipo PAES, paso a paso) / Errores típicos (2 o 3) / Ahora tú (un ejercicio corto para que responda en el chat; no des la respuesta). Máximo 250 palabras."}],null,{p:x.p,eje:x.eje,tema:x.t,sinInicial:true})};if(ruta()!=="#estudiar")location.hash="#estudiar";else render();scrollTo(0,0)}
+/* Materias a repasar: salen de los errores por tema y de las veces que le pide ayuda al tutor */
+function recos(){return todosTemas().map(x=>{const k=x.p+"|"+x.eje+"|"+x.t,st=x.s||{n:0,ok:0},du=(S.dudas[k]||{}).n||0,fa=st.n-st.ok,debil=st.n>=2&&st.ok/st.n<.7;
+  if(!debil&&du<2)return null;if(S.desafios[k]&&S.desafios[k].f>=addDays(hoy(),-7))return null;const mot=[];if(debil)mot.push("fallaste "+fa+" de "+st.n+" preguntas");if(du)mot.push("le pediste ayuda al tutor "+(du===1?"1 vez":du+" veces"));
+  return Object.assign({},x,{k,score:(debil?fa:0)+1.5*du,mot:mot.join(" y ")})}).filter(Boolean).sort((a,b)=>b.score-a.score)}
+function desafioActual(){if(!sample||S.desSkip===hoy())return null;const lim=addDays(hoy(),-7);return recos().find(x=>!(S.desafios[x.k]&&S.desafios[x.k].f>=lim))||null}
+const umbral=()=>Math.max(1,Math.ceil(P.qs.length*.8));
+function cerrarDesafio(){if(P.etapa!=="fin"||!P.desafio||P.desafio.listo)return;P.desafio.listo=true;const k=P.desafio.k;
+  if(P.ok>=umbral())conFestejo(S=>{S.perfil.xp+=60;S.perfil.desafios=(S.perfil.desafios||0)+1;S.desafios[k]={f:hoy()};if(S.dudas[k])S.dudas[k].n=0;cerrar(S)})}
+function vDesafio(){const x=desafioActual();if(!x)return null;
+  return el("section",{class:"card reto"},el("span",{class:"note"},"Desafío especial · opcional"),el("h2",null,x.t),
+    el("p",null,"Te lo propongo porque "+x.mot+". Son 5 preguntas solo de este tema, de menos a más difícil. Si aciertas 4, ganas 60 XP extra y el tema deja de aparecer como pendiente."),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{Object.assign(P,{p:x.p,eje:x.eje,tema:x.t});location.hash="#practicar";empezar({k:x.k,t:x.t})}},"Aceptar desafío"),
+      el("button",{class:"btn ghost",onclick:()=>abrirLeccion(x)},"Repasar la lección primero"),el("button",{class:"btn ghost",onclick:()=>{mutar(S=>{S.desSkip=hoy()});render()}},"Hoy no")))}
+async function clasificar(texto){try{const claves=todosTemas().map(x=>x.p+"|"+x.eje+"|"+x.t);
+  const v=await sample.json("Clasifica este ejercicio de preparación PAES en uno de los temas de la lista. Responde SOLO con JSON {\"clave\":\"...\"} usando una clave exacta de la lista, o cadena vacía si ninguno calza.\n\nLista:\n"+claves.join("\n")+"\n\nEjercicio:\n"+texto.slice(0,1500),{modelTier:"quick"});
+  const c=v&&v.clave;if(claves.includes(c)){const [p,eje,tema]=c.split("|");anotarDuda({p,eje,tema})}}catch(e){}}
+function vEstudiar(){const out=[];
+  if(E.lec)out.push(el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Lección: "+E.lec.x.t),el("button",{class:"btn ghost",onclick:()=>{E.lec=null;render()}},"Cerrar")),E.lec.caja,
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const x=E.lec.x;E.lec=null;Object.assign(P,{p:x.p,eje:x.eje,tema:x.t});location.hash="#practicar";empezar()}},"Practicar este tema"))));
+  out.push(vDesafio());const ref=recos().slice(0,4);
+  out.push(el("section",{class:"card"},el("h2",null,"Materias a repasar"),ref.length?el("p",{class:"note"},"Salen de tus errores y de lo que más le preguntas al tutor. Parte por la lección y después practica."):el("p",{class:"note"},"Todavía no detecto materias débiles. Aparecen aquí cuando fallas varias preguntas de un mismo tema o le pides ayuda seguido al tutor."),ref.map(x=>filaTema(x,true))));
+  const pl=planDia(hoy()),ps=pl.tipo==="estudio"?pl.p:null;let nuevos=todosTemas(ps).filter(x=>!x.s||!x.s.n);
+  if(ps&&ps.length>1){const a=nuevos.filter(x=>x.p===ps[0]),b=nuevos.filter(x=>x.p===ps[1]);nuevos=[a[0],b[0],a[1]].filter(Boolean)}else nuevos=nuevos.slice(0,3);
+  out.push(el("section",{class:"card"},el("h2",null,ps?"Qué estudiar hoy":"Temas que aún no practicas"),ps?el("p",{class:"note"},"Hoy toca "+textoDia(pl)+". Estos son los próximos temas del temario que todavía no practicas."):null,
+    nuevos.length?nuevos.map(x=>filaTema(x,true)):el("p",{class:"note"},"Ya practicaste todos los temas de hoy. Mira el temario completo y sube los que no están en Dominado.")));
+  const mios=todosTemas([E.p]),dom=mios.filter(x=>estadoTema(x.p,x.eje,x.t).c==="okp").length;
+  out.push(el("section",{class:"card"},el("h2",null,"Temario completo"),
+    el("div",{class:"row",role:"group","aria-label":"Prueba"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(E.p===p),onclick:()=>{E.p=p;render()}},PRUEBAS[p].n))),
+    el("div",null,el("div",{class:"row"},el("span",{class:"grow"},"Temas dominados"),el("span",{class:"note"},dom+" de "+mios.length)),barra(dom,mios.length,"ok")),
+    PRUEBAS[E.p].ejes.map(eje=>el("div",{class:"eje"},el("h3",null,eje),mios.filter(x=>x.eje===eje).map(x=>filaTema(x,false)))),
+    el("p",{class:"note"},"Temas tomados de los temarios del DEMRE (M1 de admisión 2027; M2 y Ciencias de admisión 2026). Un tema pasa a Dominado con 5 o más respuestas y al menos 80% de aciertos. El DEMRE actualiza los temarios cada año en demre.cl.")));
+  return out}
+
+/* ---------- Calendario ---------- */
+const C={y:new Date().getFullYear(),m:new Date().getMonth(),sel:hoy()};
+const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function vCalendario(){const n=new Date(C.y,C.m+1,0).getDate(),ini=(new Date(C.y,C.m,1).getDay()+6)%7,h=hoy();
+  const mover=d=>()=>{const x=new Date(C.y,C.m+d,1);C.y=x.getFullYear();C.m=x.getMonth();render()};
+  const celdas=[];for(let i=0;i<ini;i++)celdas.push(el("span"));
+  for(let d=1;d<=n;d++){const k=C.y+"-"+pad(C.m+1)+"-"+pad(d),pl=planDia(k),hecho=S.dias[k]&&S.dias[k].n>=S.perfil.metaDia;
+    const et=pl.tipo==="estudio"?pl.p.map(p=>PRUEBAS[p].c).join(" + "):pl.tipo==="ensayo"?"Ensayo":pl.tipo==="repaso"?"Repaso":pl.tipo==="paes"?"PAES":pl.tipo==="fin"?"":"Libre";
+    celdas.push(el("button",{class:"dia t-"+pl.tipo+(k===h?" hoy":"")+(k===C.sel?" sel":""),"aria-label":d+" de "+MESES[C.m]+": "+textoDia(pl)+(hecho?", meta cumplida":""),onclick:()=>{C.sel=k;render()}},el("b",null,d+(hecho?" ✓":"")),el("small",null,et)))}
+  const ks=C.sel,ps=planDia(ks),[sy,sm,sd]=ks.split("-").map(Number),reg=S.dias[ks];
+  return el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},MESES[C.m]+" "+C.y),el("button",{class:"chip","aria-label":"Mes anterior",onclick:mover(-1)},"‹"),el("button",{class:"chip",onclick:()=>{const t=new Date();C.y=t.getFullYear();C.m=t.getMonth();C.sel=hoy();render()}},"Hoy"),el("button",{class:"chip","aria-label":"Mes siguiente",onclick:mover(1)},"›")),
+    el("div",{class:"cal"},["L","M","M","J","V","S","D"].map(x=>el("span",{class:"dn"},x)),celdas),
+    el("div",{class:"row note"},el("span",{class:"ley t-estudio"},"Estudio"),el("span",{class:"ley t-repaso"},"Repaso"),el("span",{class:"ley t-ensayo"},"Ensayo"),el("span",{class:"ley t-descanso"},"Descanso"),el("span",null,"✓ meta cumplida")),
+    el("div",{class:"tile"},el("b",null,sd+" de "+MESES[sm-1].toLowerCase()+": "+textoDia(ps)),
+      el("div",{class:"note"},ps.tipo==="descanso"?(ps.manual?"Lo marcaste tú como descanso.":"Día libre del plan. No corta tu racha."):ps.tipo==="ensayo"?"Ensayo completo con cronómetro. Anota el puntaje en Progreso.":ps.tipo==="repaso"?"Corrige los errores pendientes de tu cuaderno y refuerza tus temas débiles.":ps.tipo==="estudio"?"Meta del día: "+S.perfil.metaDia+" preguntas. Mira en Estudiar qué temas tocan.":""),
+      reg&&reg.n?el("div",{class:"note"},"Ese día respondiste "+reg.n+" preguntas, "+reg.ok+" correctas."):null,
+      ks>=h&&!["paes","fin"].includes(ps.tipo)?el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"chip",onclick:()=>{mutar(S=>{if(S.cal[ks])delete S.cal[ks];else if(FERIADOS.includes(ks)||dow(ks)===6)S.cal[ks]="e";else S.cal[ks]="d"});pintarTop();render()}},S.cal[ks]?"Volver al plan original":ps.tipo==="descanso"?"Quiero estudiar este día":"Marcar como descanso")):null),
+    el("p",{class:"note"},"De lunes a viernes se estudia, el sábado es repaso o ensayo y el domingo se descansa. Toca un día para cambiarlo si tienes una prueba, un viaje o necesitas una pausa."))}
+
+function vPlan(){const h=hoy(),fa=faseActual();
+  return[vCalendario(),el("section",{class:"card"},el("h2",null,"Tu plan hasta la PAES"),el("p",{class:"note"},"Cinco fases. Marca cada hito cuando lo cumplas."),
+    FASES.map(f=>{const est=f===fa?"now":h>f.a?"past":"";return el("div",{class:"fase "+est},el("span",{class:"tag"},(f===fa?"Ahora · ":"")+f.t),el("h3",null,f.n),el("span",{class:"note"},f.d),
+      f.h.map((t,i)=>{const k=f.id+"."+i;return el("label",{class:"check",for:"ck-"+k},el("input",{type:"checkbox",id:"ck-"+k,checked:!!S.checks[k],onchange:ev=>{const on=ev.target.checked;conFestejo(S=>{if(on&&!S.checks[k]){S.checks[k]=hoy();S.perfil.xp+=20}else if(!on&&S.checks[k]){delete S.checks[k];S.perfil.xp=Math.max(0,S.perfil.xp-20)}cerrar(S)})}}),t)}))})),
+   el("section",{class:"card"},el("h2",null,"Cómo es la prueba"),
+    el("div",{class:"scroll"},el("table",null,el("thead",null,el("tr",null,el("th",null,"Prueba"),el("th",null,"Preguntas"),el("th",null,"Tiempo"))),el("tbody",null,
+      [["Competencia Lectora","65","2 h 30 min"],["Matemática 1 (M1)","65","2 h 20 min"],["Matemática 2 (M2)","55","2 h 20 min"],["Ciencias (electivo Química)","80","2 h 40 min"]].map(r=>el("tr",null,r.map(c=>el("td",null,c))))))),
+    el("p",{class:"note"},"Datos de la PAES regular de 2026. El DEMRE publica cada año los temarios y el calendario; confirma los de tu proceso en demre.cl. En Ciencias también entran Biología y Física de 1° y 2° medio, no solo Química."))]}
+
+addEventListener("hashchange",()=>{render();scrollTo(0,0)});
+render();iniciarNube();
+nubeBajar();document.addEventListener("visibilitychange",()=>{if(!document.hidden)nubeBajar()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
