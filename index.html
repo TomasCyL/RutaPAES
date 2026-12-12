@@ -545,7 +545,7 @@ function vTutor(){if(!sample)return[vAjustes()];
 
 /* ---------- Ajustes (solo en la versión independiente) ---------- */
 function vAjustes(){const c=window.RutaTutor.config();
-  const u=el("input",{type:"text",id:"aj-url",value:c.url||"",placeholder:"https://ruta-paes-tutor.tu-cuenta.workers.dev",inputmode:"url",autocapitalize:"off",autocomplete:"off"});
+  const u=el("input",{type:"text",id:"aj-url",value:c.url||"https://ruta-paes-tutor.t-carbone-o.workers.dev",placeholder:"https://ruta-paes-tutor.t-carbone-o.workers.dev",inputmode:"url",autocapitalize:"off",autocomplete:"off"});
   const k=el("input",{type:"text",id:"aj-cod",value:c.codigo||"",placeholder:"El código que definiste en el Worker",autocapitalize:"off",autocomplete:"off"});
   const est=el("span",{class:"note"},sample?"Tutor conectado.":"Tutor sin conectar.");
   const mk=el("input",{type:"checkbox",id:"aj-mirar",checked:!!c.mirar});
