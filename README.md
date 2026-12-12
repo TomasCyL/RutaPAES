@@ -58,7 +58,7 @@ Sin este paso la app igual funciona, pero solo con unas pocas preguntas de muest
 
 - **El avance se guarda en el teléfono y en la nube** (si creaste el almacén `AVANCE`). Se sube solo unos segundos después de cada respuesta. Está pensado para un solo estudiante: si dos teléfonos practican con el mismo Worker, gana el último que guardó. En Ajustes también hay un respaldo manual.
 - **Costo.** Cada ronda, lección, explicación y ensayo consume API. Los ensayos completos son lo más caro (más de una docena de llamadas). Revisa el gasto en la consola las primeras semanas.
-- **Modelos.** El Worker usa `claude-sonnet-5-5` para preguntas y explicaciones, y `claude-haiku-5-5` para tareas rápidas. Se pueden cambiar con las variables `MODELO` y `MODELO_RAPIDO`.
+- **Modelos.** El Worker usa `claude-opus-5-5` para preguntas y explicaciones, y `claude-sonnet-5-5` para tareas rápidas. Se pueden cambiar con las variables `MODELO` y `MODELO_RAPIDO`.
 - **Las preguntas las escribe la IA** imitando el estilo de la PAES; no son preguntas oficiales del DEMRE. Las oficiales se rinden desde el PDF con la tarjeta "Ensayo oficial en PDF".
 - **Notificaciones.** Esta versión no envía recordatorios al teléfono.
 - **Actualizar la app.** Sube los archivos nuevos al repositorio; el teléfono toma la versión nueva al abrir la app con conexión.

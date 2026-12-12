@@ -7,8 +7,8 @@
    Variables opcionales:
      ORIGEN             dirección de la app (https://usuario.github.io) para aceptar solo ese sitio
      MODELO, MODELO_RAPIDO  para cambiar los modelos sin tocar el código */
-const MODELO = "claude-sonnet-5-5";
-const MODELO_RAPIDO = "claude-haiku-5-5";
+const MODELO = "claude-opus-5-5";
+const MODELO_RAPIDO = "claude-sonnet-5-5";
 
 export default {
   async fetch(req, env) {
