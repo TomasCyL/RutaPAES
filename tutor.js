@@ -5,7 +5,7 @@
   "use strict";
   var LS = "rutapaes.tutor.v1";
   function config() { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } }
-  function guardar(url, codigo, mirar) { try { localStorage.setItem(LS, JSON.stringify({ url: url, codigo: codigo, mirar: !!mirar })); } catch (e) {} }
+  function guardar(url, codigo, mirar, correo) { try { localStorage.setItem(LS, JSON.stringify({ url: url, codigo: codigo, mirar: !!mirar, correo: String(correo || "").trim().toLowerCase() })); } catch (e) {} }
   function fallo(code, message) { return { code: code, message: message }; }
 
   // Achica las fotos del teléfono antes de enviarlas (máx. 1600 px, JPEG)
@@ -72,7 +72,7 @@
   async function pedir(metodo, cuerpo) {
     var c = config(); if (!c.url) throw fallo("not_configured", "Falta conectar");
     var r;
-    try { r = await fetch(c.url.replace(/\/+$/, "") + "/avance", { method: metodo, headers: { "content-type": "application/json", "x-codigo": c.codigo || "" }, body: cuerpo }); }
+    try { r = await fetch(c.url.replace(/\/+$/, "") + "/avance", { method: metodo, headers: { "content-type": "application/json", "x-codigo": c.codigo || "", "x-perfil": c.correo || "" }, body: cuerpo }); }
     catch (e) { throw fallo("unavailable", "Sin conexión"); }
     if (r.status === 404) return null;
     if (r.status === 501) throw fallo("sin_nube", "El Worker no tiene el almacén AVANCE");

@@ -44,7 +44,7 @@ Si prefieres la línea de comandos: dentro de `worker/` ejecuta `npx wrangler de
 1. Abre la dirección del paso 1 en el teléfono.
    - Android (Chrome): menú → **Instalar app** o **Agregar a pantalla principal**.
    - iPhone (Safari): botón Compartir → **Agregar a inicio**.
-2. Abre la app, entra a **Progreso → Ajustes**, pega la dirección del Worker y el código de acceso, y toca **Guardar y probar**.
+2. Abre la app y toca **Entrar** (o ve a **Progreso → Ajustes**). Escribe el correo de quien estudia y el código de acceso, y toca **Guardar y probar**. Con el mismo correo y código en otro dispositivo aparece el mismo avance.
 
 Sin este paso la app igual funciona, pero solo con unas pocas preguntas de muestra y sin tutor ni ensayos simulados.
 

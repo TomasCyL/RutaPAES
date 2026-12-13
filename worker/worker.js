@@ -14,7 +14,7 @@ export default {
   async fetch(req, env) {
     const cors = {
       "access-control-allow-origin": env.ORIGEN || "*",
-      "access-control-allow-headers": "content-type, x-codigo",
+      "access-control-allow-headers": "content-type, x-codigo, x-perfil",
       "access-control-allow-methods": "GET, PUT, POST, OPTIONS",
       "access-control-max-age": "86400",
     };
@@ -26,15 +26,19 @@ export default {
     // Avance en la nube: un solo documento con todo el progreso
     if (new URL(req.url).pathname.endsWith("/avance")) {
       if (!env.AVANCE) return responder(501, { error: "Falta el almacén KV con el enlace AVANCE" });
+      // Cada correo tiene su propio avance; sin correo se usa el avance general
+      const perfil = (req.headers.get("x-perfil") || "").trim().toLowerCase();
+      if (perfil && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(perfil) || perfil.length > 120) return responder(400, { error: "Correo inválido" });
+      const clave = perfil ? "avance:" + perfil : "principal";
       if (req.method === "GET") {
-        const v = await env.AVANCE.get("principal");
+        const v = await env.AVANCE.get(clave);
         return v ? new Response(v, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store", ...cors } }) : responder(404, { error: "Sin avance guardado" });
       }
       if (req.method === "PUT") {
         const t = await req.text();
         if (t.length > 2000000) return responder(413, { error: "Avance demasiado grande" });
         try { const o = JSON.parse(t); if (!o || !o.e) throw 0; } catch (e) { return responder(400, { error: "Avance inválido" }); }
-        await env.AVANCE.put("principal", t);
+        await env.AVANCE.put(clave, t);
         return responder(200, { ok: true });
       }
       return responder(405, { error: "Método no permitido" });

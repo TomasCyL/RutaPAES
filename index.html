@@ -436,6 +436,7 @@ function vHoy(){const ms=misiones(S),t=sumaSemana(S),f=faseActual(),pendientes=L
      pl.tipo==="ensayo"?el("p",{class:"note"},"Rinde un ensayo completo con cronómetro y anota el puntaje en Progreso. Después revisa cada error con el tutor."):
      pl.tipo==="repaso"?el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{location.hash="#progreso"}},"Ir a mi cuaderno de errores"),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Ver qué reforzar")):
      pl.tipo==="estudio"?el("div",{class:"row"},pl.p.map(p=>el("button",{class:"btn ghost",onclick:ir(p)},"Practicar "+PRUEBAS[p].n)),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Qué estudiar")):null),
+   window.RutaTutor&&!sample?el("section",{class:"card reto"},el("h2",null,"Entra para activar el tutor"),el("p",{class:"note"},"Con tu correo y el código de acceso se activan el tutor, las preguntas nuevas y los ensayos, y tu avance queda guardado en todos tus dispositivos."),el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{location.hash="#tutor"}},"Entrar"))):null,
    vAnalisis(),vPendienteEnsayo(),vProximas(),vDesafio(),
    el("section",{class:"card"},
      el("div",{class:"row"},el("h2",{class:"grow"},hechas===3?"Misiones de hoy: completas":"Misiones de hoy"),el("span",{class:"note"},hechas+" de 3")),
@@ -601,13 +602,17 @@ function vAjustes(){const c=window.RutaTutor.config();
   const k=el("input",{type:"text",id:"aj-cod",value:c.codigo||"",placeholder:"El código que definiste en el Worker",autocapitalize:"off",autocomplete:"off"});
   const est=el("span",{class:"note"},sample?"Tutor conectado.":"Tutor sin conectar.");
   const mk=el("input",{type:"checkbox",id:"aj-mirar",checked:!!c.mirar});
+  const co=el("input",{type:"email",id:"aj-correo",value:c.correo||"",placeholder:"correo@ejemplo.com",inputmode:"email",autocapitalize:"off",autocomplete:"email"});
   const resp=el("textarea",{id:"aj-resp",placeholder:"Pega aquí un respaldo para restaurarlo"});let conf=false;
-  return el("section",{class:"card"},el("h2",null,"Ajustes"),el("h3",null,"Conexión del tutor"),
-    el("p",{class:"note"},"El tutor, las preguntas nuevas y los ensayos simulados usan la API de Claude a través de tu Worker. Se configura una sola vez en cada dispositivo."),
-    el("label",{for:"aj-url"},"Dirección del Worker",u),el("label",{for:"aj-cod"},"Código de acceso",k),
+  return el("section",{class:"card"},el("h2",null,c.correo&&sample?"Sesión: "+c.correo:"Entrar"),el("h3",null,"Cuenta y tutor"),
+    el("p",{class:"note"},"Entra con el mismo correo y el mismo código en el celular y en el computador: el avance queda asociado a ese correo y aparece en todos. El correo solo identifica el avance; no se envía ningún mensaje ni se usa contraseña."),
+    el("label",{for:"aj-correo"},"Correo de quien estudia",co),el("label",{for:"aj-cod"},"Código de acceso",k),el("label",{for:"aj-url"},"Dirección del Worker",u),
     el("label",{class:"check",for:"aj-mirar"},mk,"Este dispositivo solo mira el avance (para el papá o la mamá)"),
     el("div",{class:"row"},el("button",{class:"btn",onclick:async()=>{if(!/^https:\/\//.test(u.value.trim())){est.textContent="La dirección debe empezar con https://";return}
-      est.textContent="Probando la conexión…";window.RutaTutor.guardar(u.value.trim(),k.value.trim(),mk.checked);if(!mk.checked)aviso("");
+      const mail=co.value.trim().toLowerCase();if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(mail)){est.textContent="Escribe un correo válido.";return}
+      const antes=c.correo||"";est.textContent="Probando la conexión…";window.RutaTutor.guardar(u.value.trim(),k.value.trim(),mk.checked,mail);if(!mk.checked)aviso("");
+      if(antes&&antes!==mail){ // cambio de cuenta en este dispositivo: se parte limpio para no mezclar el avance de dos personas
+        nubeAdoptando=true;S=vacio();L.errores=[];L.ensayos=[];lsSet(LS.e,S);lsSet(LS.err,[]);lsSet(LS.ens,[]);nubeAdoptando=false;ponTs(0);ponBase(0);nubeFoto=null;try{localStorage.removeItem("rutapaes.basee.v1")}catch(e){}pintarTop()}
       try{await window.RutaTutor.probar();sample=window.RutaTutor.sample;puedeImg=true;toast("Tutor conectado");render();nubeBajar()}
       catch(e){sample=null;est.textContent=e&&e.code==="not_granted"?"El código de acceso no coincide con el del Worker.":e&&e.code==="rate_limited"?"El tutor está con mucha demanda. Prueba de nuevo en un minuto.":"No pude conectar. Revisa la dirección y tu conexión a internet."}}},"Guardar y probar"),est),
     el("h3",null,"Avance en la nube"),el("p",{class:"note",id:"aj-nube"},textoNube()),
