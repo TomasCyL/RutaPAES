@@ -229,8 +229,8 @@ const PAES_FECHA="2027-11-29";
 
 /* ---------- estado y guardado ---------- */
 const LS={e:"rutapaes.estado.v1",err:"rutapaes.errores.v1",ens:"rutapaes.ensayos.v1"};
-function vacio(){return{perfil:{xp:0,racha:0,mejorRacha:0,ultimoDia:"",n:0,ok:0,seg:0,maxSeg:0,rep:0,ensayos:0,desafios:0,metaDia:10,metaPuntaje:890,logros:{}},dias:{},stats:{},checks:{},temas:{},cal:{},dudas:{},desafios:{},desSkip:""}}
-function normal(o){const b=vacio();o=o||{};return{perfil:Object.assign(b.perfil,o.perfil||{}),dias:o.dias||{},stats:o.stats||{},checks:o.checks||{},temas:o.temas||{},cal:o.cal||{},dudas:o.dudas||{},desafios:o.desafios||{},desSkip:o.desSkip||""}}
+function vacio(){return{perfil:{xp:0,racha:0,mejorRacha:0,ultimoDia:"",n:0,ok:0,seg:0,maxSeg:0,rep:0,ensayos:0,desafios:0,metaDia:10,metaPuntaje:890,logros:{}},dias:{},stats:{},checks:{},temas:{},cal:{},dudas:{},desafios:{},desSkip:"",eventos:[]}}
+function normal(o){const b=vacio();o=o||{};return{perfil:Object.assign(b.perfil,o.perfil||{}),dias:o.dias||{},stats:o.stats||{},checks:o.checks||{},temas:o.temas||{},cal:o.cal||{},dudas:o.dudas||{},desafios:o.desafios||{},desSkip:o.desSkip||"",eventos:Array.isArray(o.eventos)?o.eventos:[]}}
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k===LS.e||k===LS.err||k===LS.ens)nubeSucia()}
 /* ---------- avance en la nube (versión independiente) ---------- */
@@ -290,10 +290,11 @@ function planDia(k,St){St=St||S;if(k>=PAES_FECHA)return{tipo:k<=addDays(PAES_FEC
   if(w===6||FERIADOS.includes(k))b={tipo:"descanso"};
   else if(w===5)b={tipo:(f==="f5"||(f==="f4"?Math.floor((dm-1)/7)%2===0:dm<=7))?"ensayo":"repaso"};
   else b={tipo:"estudio",p:PATRON[w]};
-  const o=St.cal[k];if(o==="d"&&b.tipo!=="descanso")return{tipo:"descanso",manual:true};if(o==="e"&&b.tipo==="descanso")return{tipo:"repaso",manual:true};return b}
+  const o=St.cal[k];let r=b;if(o==="d"&&b.tipo!=="descanso")r={tipo:"descanso",manual:true};else if(o==="e"&&b.tipo==="descanso")r={tipo:"repaso",manual:true};
+  const ev=(St.eventos||[]).find(e=>e.fecha===k);if(ev)r=ev.tipo==="ensayo"?{tipo:"ensayo",ev}:Object.assign({},r,{ev});return r}
 const libre=(k,St)=>["descanso","fin","paes"].includes(planDia(k,St).tipo);
 function sigue(St,u){if(!u)return false;let k=addDays(hoy(),-1),i=0;while(k>u&&i<20&&libre(k,St)){k=addDays(k,-1);i++}return k===u} // los descansos no cortan la racha
-function textoDia(pl){return pl.tipo==="estudio"?pl.p.map(p=>PRUEBAS[p].n).join(" y "):pl.tipo==="ensayo"?"Ensayo con tiempo real":pl.tipo==="repaso"?"Repaso del cuaderno de errores":pl.tipo==="paes"?"PAES (fecha estimada)":pl.tipo==="fin"?"Ya rendiste la PAES":"Descanso"}
+function textoDia(pl){if(pl.ev)return pl.ev.tipo==="ensayo"?"Ensayo: "+pl.ev.nombre:pl.ev.nombre+" · "+textoDia(Object.assign({},pl,{ev:null}));return pl.tipo==="estudio"?pl.p.map(p=>PRUEBAS[p].n).join(" y "):pl.tipo==="ensayo"?"Ensayo con tiempo real":pl.tipo==="repaso"?"Repaso del cuaderno de errores":pl.tipo==="paes"?"PAES (fecha estimada)":pl.tipo==="fin"?"Ya rendiste la PAES":"Descanso"}
 
 /* ---------- reglas del juego ---------- */
 function nivel(xp){let n=1;while(xp>=50*n*(n+1))n++;const base=n===1?0:50*(n-1)*n,tope=50*n*(n+1);return{n,nombre:NIVELES[Math.min(n,NIVELES.length)-1],pct:Math.round((xp-base)/(tope-base)*100),falta:tope-xp}}
@@ -337,12 +338,12 @@ function pintarTop(){const lv=nivel(S.perfil.xp);$("#t-racha").textContent=racha
 const TUTOR="Eres el tutor de un estudiante chileno de enseñanza media que prepara la PAES y quiere entrar a Ingeniería. Escribe en español de Chile neutro, tuteando (nunca uses voseo). Sé cercano, directo y breve. No uses markdown, asteriscos, tablas ni LaTeX: solo texto plano con párrafos cortos, y la matemática con símbolos simples (x², √, a/b, ·). No lo retes: un error es información. Si el estudiante tiene razón y el error es de la pregunta, dilo con claridad.";
 function letras(q){return q.opciones.map((o,i)=>"ABCD"[i]+") "+o).join("\n")}
 function promptError(q,elegida){return TUTOR+"\n\nEl estudiante respondió mal esta pregunta de "+PRUEBAS[q.p].n+" (eje: "+q.eje+").\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+"Pregunta:\n"+q.enunciado+"\n\nOpciones:\n"+letras(q)+"\n\nMarcó: "+(elegida>=0?"ABCD"[elegida]:"ninguna, la dejó sin responder")+"\nCorrecta: "+"ABCD"[q.correcta]+"\n\nExplícale usando exactamente estos cuatro títulos, cada uno en su propia línea:\nDónde estuvo el error\n(qué razonamiento lleva a la opción que marcó y por qué no funciona)\nPaso a paso\n(la resolución correcta, numerada y corta)\nPara la próxima\n(una regla o señal concreta para no caer de nuevo)\nCompruébalo\n(una pregunta cortita, parecida, para que responda en el chat; no des su respuesta)"}
-function anotarDuda(c){if(!c||!c.tema)return;const k=c.p+"|"+c.eje+"|"+c.tema;mutar(S=>{const d=S.dudas[k]=S.dudas[k]||{n:0};d.n++;d.u=hoy()})}
-function cajaTutor(mensajes,imagenes,ctx){ // conversación con streaming; ctx = tema, para anotar las dudas
+function anotarDuda(c){if(!c||!c.tema)return;const k=c.p+"|"+c.eje+"|"+c.tema;mutar(S=>{const d=S.dudas[k]=S.dudas[k]||{n:0};d.n++;d.u=hoy();if(c.ens)d.e=1})}
+function cajaTutor(mensajes,imagenes,ctx,alFinal){ // conversación con streaming; ctx = tema, para anotar las dudas
   let seg=0;if(ctx&&!ctx.sinInicial)anotarDuda(ctx);
   const caja=el("div",{class:"chat"});const hist=mensajes.slice();
   async function turno(){const out=el("div",{class:"tutor"},"Pensando…");caja.insertBefore(out,form);campo.disabled=true;enviar.disabled=true;
-    try{const r=await sample(hist,{onText:({text})=>{out.textContent=text},cache:false,images:(imagenes&&hist.length===1)?imagenes:undefined});out.textContent=r.text;hist.push({role:"assistant",content:r.text})}
+    try{const r=await sample(hist,{onText:({text})=>{out.textContent=text},cache:false,images:(imagenes&&hist.length===1)?imagenes:undefined});out.textContent=r.text;hist.push({role:"assistant",content:r.text});if(alFinal&&hist.length===2)alFinal(r.text)}
     catch(e){out.textContent=e&&e.code==="rate_limited"?"El tutor está con mucha demanda. Espera un minuto y vuelve a intentarlo.":e&&e.code==="not_granted"?"El código de acceso del tutor no es correcto. Revísalo en Progreso, en la sección Ajustes.":"No pude obtener la explicación. Revisa tu conexión y vuelve a intentarlo.";hist.pop()}
     campo.disabled=false;enviar.disabled=false}
   const campo=el("input",{type:"text",id:"chat-"+uid(),placeholder:"Responde o pregunta lo que no entendiste","aria-label":"Mensaje para el tutor"});
@@ -384,7 +385,7 @@ function vHoy(){const ms=misiones(S),t=sumaSemana(S),f=faseActual(),pendientes=L
      pl.tipo==="ensayo"?el("p",{class:"note"},"Rinde un ensayo completo con cronómetro y anota el puntaje en Progreso. Después revisa cada error con el tutor."):
      pl.tipo==="repaso"?el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{location.hash="#progreso"}},"Ir a mi cuaderno de errores"),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Ver qué reforzar")):
      pl.tipo==="estudio"?el("div",{class:"row"},pl.p.map(p=>el("button",{class:"btn ghost",onclick:ir(p)},"Practicar "+PRUEBAS[p].n)),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Qué estudiar")):null),
-   vDesafio(),
+   vAnalisis(),vPendienteEnsayo(),vProximas(),vDesafio(),
    el("section",{class:"card"},
      el("div",{class:"row"},el("h2",{class:"grow"},hechas===3?"Misiones de hoy: completas":"Misiones de hoy"),el("span",{class:"note"},hechas+" de 3")),
      ms.map(m=>el("div",{class:"mision"},el("span",{class:"tick"+(m.v>=m.de?" done":"")},"✓"),el("div",{class:"grow"},el("div",{class:"row"},el("span",{class:"grow"},m.t),el("span",{class:"note"},m.v+"/"+m.de+" · +"+m.xp+" XP")),barra(m.v,m.de,m.v>=m.de?"ok":"")))),
@@ -595,7 +596,8 @@ function vEnsayos(){const ens=L.ensayos.slice().sort((a,b)=>a.fecha<b.fecha?-1:1
       el("label",{for:"en-meta",style:"max-width:170px"},"Mi meta de puntaje",mt)),
     el("p",{class:"note"},"La meta parte en 890, el promedio que pide Ingeniería en la UC según la hoja de ruta (con el supuesto de 950 en NEM y Ranking). Para la U. de Chile son cerca de 800. Ajústala cuando tengas el NEM real."),
     ens.length?el("div",{class:"scroll"},el("table",null,el("thead",null,el("tr",null,el("th",null,"Fecha"),el("th",null,"Prueba"),el("th",null,"Buenas"),el("th",null,"Puntaje"),el("th",null,""))),
-      el("tbody",null,ens.slice().reverse().map(e=>el("tr",null,el("td",null,e.fecha.split("-").reverse().join("-")),el("td",null,PRUEBAS[e.p]?PRUEBAS[e.p].n:e.p),el("td",null,e.total?e.buenas+"/"+e.total:"–"),el("td",null,e.puntaje?nf(e.puntaje):"–"),el("td",null,el("button",{class:"chip",onclick:()=>{listaDel("ensayos",LS.ens,e.id);render()}},"Borrar"))))))):null)}
+      el("tbody",null,ens.slice().reverse().map(e=>el("tr",null,el("td",null,e.fecha.split("-").reverse().join("-")),el("td",null,(PRUEBAS[e.p]?PRUEBAS[e.p].n:e.p)+(e.nombre?" · "+e.nombre:"")),el("td",null,e.total&&e.buenas!=null?e.buenas+"/"+e.total:"–"),el("td",null,e.puntaje?nf(e.puntaje):"–"),el("td",null,el("button",{class:"chip",onclick:()=>{listaDel("ensayos",LS.ens,e.id);render()}},"Borrar"))))))):null,
+    ens.filter(e=>e.analisis).slice().reverse().slice(0,6).map(e=>el("details",{class:"rev"},el("summary",null,"Análisis: "+(e.nombre||"ensayo")+" · "+e.fecha.split("-").reverse().join("-")),e.detalle?el("div",{class:"note"},"Detalle que anotaste: "+e.detalle):null,el("div",{class:"tutor"},e.analisis))))}
 function grafico(ens,meta){const NS="http://www.w3.org/2000/svg",W=640,H=220,m={l:40,r:12,t:12,b:24};const sv=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
   const svg=sv("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Puntajes de ensayos en el tiempo",style:"width:100%;height:auto"});
   const vals=ens.map(e=>e.puntaje).concat(meta),lo=Math.max(100,Math.floor((Math.min(...vals)-50)/100)*100),hi=Math.min(1000,Math.ceil((Math.max(...vals)+30)/100)*100);
@@ -622,12 +624,12 @@ function filaTema(x,conPrueba){const es=estadoTema(x.p,x.eje,x.t);
 function abrirLeccion(x){E.lec={x,caja:cajaTutor([{role:"user",content:TUTOR+"\n\nHaz una mini lección de \""+x.t+"\" ("+x.d+") para la PAES de "+PRUEBAS[x.p].n+", eje "+x.eje+". Usa estos títulos, cada uno en su propia línea: La idea clave (3 o 4 líneas) / Ejemplo resuelto (un ejercicio tipo PAES, paso a paso) / Errores típicos (2 o 3) / Ahora tú (un ejercicio corto para que responda en el chat; no des la respuesta). Máximo 250 palabras."}],null,{p:x.p,eje:x.eje,tema:x.t,sinInicial:true})};if(ruta()!=="#estudiar")location.hash="#estudiar";else render();scrollTo(0,0)}
 /* Materias a repasar: salen de los errores por tema y de las veces que le pide ayuda al tutor */
 function recos(){return todosTemas().map(x=>{const k=x.p+"|"+x.eje+"|"+x.t,st=x.s||{n:0,ok:0},du=(S.dudas[k]||{}).n||0,fa=st.n-st.ok,debil=st.n>=2&&st.ok/st.n<.7;
-  if(!debil&&du<2)return null;if(S.desafios[k]&&S.desafios[k].f>=addDays(hoy(),-7))return null;const mot=[];if(debil)mot.push("fallaste "+fa+" de "+st.n+" preguntas");if(du)mot.push("le pediste ayuda al tutor "+(du===1?"1 vez":du+" veces"));
+  if(!debil&&du<2)return null;if(S.desafios[k]&&S.desafios[k].f>=addDays(hoy(),-7))return null;const mot=[];if(debil)mot.push("fallaste "+fa+" de "+st.n+" preguntas");if(du)mot.push((S.dudas[k]||{}).e?"te costó en un ensayo":"le pediste ayuda al tutor "+(du===1?"1 vez":du+" veces"));
   return Object.assign({},x,{k,score:(debil?fa:0)+1.5*du,mot:mot.join(" y ")})}).filter(Boolean).sort((a,b)=>b.score-a.score)}
 function desafioActual(){if(!sample||S.desSkip===hoy())return null;const lim=addDays(hoy(),-7);return recos().find(x=>!(S.desafios[x.k]&&S.desafios[x.k].f>=lim))||null}
 const umbral=()=>Math.max(1,Math.ceil(P.qs.length*.8));
 function cerrarDesafio(){if(P.etapa!=="fin"||!P.desafio||P.desafio.listo)return;P.desafio.listo=true;const k=P.desafio.k;
-  if(P.ok>=umbral())conFestejo(S=>{S.perfil.xp+=60;S.perfil.desafios=(S.perfil.desafios||0)+1;S.desafios[k]={f:hoy()};if(S.dudas[k])S.dudas[k].n=0;cerrar(S)})}
+  if(P.ok>=umbral())conFestejo(S=>{S.perfil.xp+=60;S.perfil.desafios=(S.perfil.desafios||0)+1;S.desafios[k]={f:hoy()};if(S.dudas[k]){S.dudas[k].n=0;delete S.dudas[k].e}cerrar(S)})}
 function vDesafio(){const x=desafioActual();if(!x)return null;
   return el("section",{class:"card reto"},el("span",{class:"note"},"Desafío especial · opcional"),el("h2",null,x.t),
     el("p",null,"Te lo propongo porque "+x.mot+". Son 5 preguntas solo de este tema, de menos a más difícil. Si aciertas 4, ganas 60 XP extra y el tema deja de aparecer como pendiente."),
@@ -661,16 +663,68 @@ function vCalendario(){const n=new Date(C.y,C.m+1,0).getDate(),ini=(new Date(C.y
   const celdas=[];for(let i=0;i<ini;i++)celdas.push(el("span"));
   for(let d=1;d<=n;d++){const k=C.y+"-"+pad(C.m+1)+"-"+pad(d),pl=planDia(k),hecho=S.dias[k]&&S.dias[k].n>=S.perfil.metaDia;
     const et=pl.tipo==="estudio"?pl.p.map(p=>PRUEBAS[p].c).join(" + "):pl.tipo==="ensayo"?"Ensayo":pl.tipo==="repaso"?"Repaso":pl.tipo==="paes"?"PAES":pl.tipo==="fin"?"":"Libre";
-    celdas.push(el("button",{class:"dia t-"+pl.tipo+(k===h?" hoy":"")+(k===C.sel?" sel":""),"aria-label":d+" de "+MESES[C.m]+": "+textoDia(pl)+(hecho?", meta cumplida":""),onclick:()=>{C.sel=k;render()}},el("b",null,d+(hecho?" ✓":"")),el("small",null,et)))}
+    celdas.push(el("button",{class:"dia t-"+pl.tipo+(k===h?" hoy":"")+(k===C.sel?" sel":""),"aria-label":d+" de "+MESES[C.m]+": "+textoDia(pl)+(hecho?", meta cumplida":""),onclick:()=>{C.sel=k;render()}},el("b",null,d+(pl.ev?" ★":"")+(hecho?" ✓":"")),el("small",null,et)))}
   const ks=C.sel,ps=planDia(ks),[sy,sm,sd]=ks.split("-").map(Number),reg=S.dias[ks];
   return el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},MESES[C.m]+" "+C.y),el("button",{class:"chip","aria-label":"Mes anterior",onclick:mover(-1)},"‹"),el("button",{class:"chip",onclick:()=>{const t=new Date();C.y=t.getFullYear();C.m=t.getMonth();C.sel=hoy();render()}},"Hoy"),el("button",{class:"chip","aria-label":"Mes siguiente",onclick:mover(1)},"›")),
     el("div",{class:"cal"},["L","M","M","J","V","S","D"].map(x=>el("span",{class:"dn"},x)),celdas),
-    el("div",{class:"row note"},el("span",{class:"ley t-estudio"},"Estudio"),el("span",{class:"ley t-repaso"},"Repaso"),el("span",{class:"ley t-ensayo"},"Ensayo"),el("span",{class:"ley t-descanso"},"Descanso"),el("span",null,"✓ meta cumplida")),
+    el("div",{class:"row note"},el("span",{class:"ley t-estudio"},"Estudio"),el("span",{class:"ley t-repaso"},"Repaso"),el("span",{class:"ley t-ensayo"},"Ensayo"),el("span",{class:"ley t-descanso"},"Descanso"),el("span",null,"✓ meta cumplida"),el("span",null,"★ ensayo o fecha que marcaste")),
     el("div",{class:"tile"},el("b",null,sd+" de "+MESES[sm-1].toLowerCase()+": "+textoDia(ps)),
       el("div",{class:"note"},ps.tipo==="descanso"?(ps.manual?"Lo marcaste tú como descanso.":"Día libre del plan. No corta tu racha."):ps.tipo==="ensayo"?"Ensayo completo con cronómetro. Anota el puntaje en Progreso.":ps.tipo==="repaso"?"Corrige los errores pendientes de tu cuaderno y refuerza tus temas débiles.":ps.tipo==="estudio"?"Meta del día: "+S.perfil.metaDia+" preguntas. Mira en Estudiar qué temas tocan.":""),
       reg&&reg.n?el("div",{class:"note"},"Ese día respondiste "+reg.n+" preguntas, "+reg.ok+" correctas."):null,
-      ks>=h&&!["paes","fin"].includes(ps.tipo)?el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"chip",onclick:()=>{mutar(S=>{if(S.cal[ks])delete S.cal[ks];else if(FERIADOS.includes(ks)||dow(ks)===6)S.cal[ks]="e";else S.cal[ks]="d"});pintarTop();render()}},S.cal[ks]?"Volver al plan original":ps.tipo==="descanso"?"Quiero estudiar este día":"Marcar como descanso")):null),
+      vEventoDia(ks,ps),
+      ks>=h&&!["paes","fin"].includes(ps.tipo)&&!(ps.ev&&ps.ev.tipo==="ensayo")?el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"chip",onclick:()=>{mutar(S=>{if(S.cal[ks])delete S.cal[ks];else if(FERIADOS.includes(ks)||dow(ks)===6)S.cal[ks]="e";else S.cal[ks]="d"});pintarTop();render()}},S.cal[ks]?"Volver al plan original":ps.tipo==="descanso"?"Quiero estudiar este día":"Marcar como descanso")):null),
     el("p",{class:"note"},"De lunes a viernes se estudia, el sábado es repaso o ensayo y el domingo se descansa. Toca un día para cambiarlo si tienes una prueba, un viaje o necesitas una pausa."))}
+
+/* ---------- Ensayos y fechas marcadas en el calendario ---------- */
+const A={caja:null,titulo:""};
+const fechaCorta=k=>k.split("-").reverse().join("-");
+function vEventoDia(k,pl){const caja={style:"margin-top:8px;display:flex;flex-direction:column;gap:8px"};
+  if(pl.ev){const ev=pl.ev;return el("div",caja,el("div",{class:"row"},el("b",{class:"grow"},"★ "+ev.nombre),el("span",{class:"note"},ev.tipo==="ensayo"?(ev.hecho?"Resultado registrado":"Ensayo · "+(ev.p==="todas"?"todas las pruebas":PRUEBAS[ev.p].n)):"Fecha clave"),
+    el("button",{class:"chip",onclick:()=>{mutar(S=>{S.eventos=S.eventos.filter(e=>e.id!==ev.id)});render()}},"Quitar")))}
+  if(["paes","fin"].includes(pl.tipo))return null;
+  const nom=el("input",{type:"text",id:"ev-nom",maxlength:"60",placeholder:"Ej.: Ensayo nacional, ensayo del colegio, cierre de inscripción"});
+  const tipo=el("select",{id:"ev-tipo"},el("option",{value:"ensayo"},"Ensayo (después te pido el resultado)"),el("option",{value:"fecha"},"Fecha clave (solo recordatorio)"));
+  const pr=el("select",{id:"ev-p"},el("option",{value:"todas"},"Todas las pruebas"),Object.keys(PRUEBAS).map(p=>el("option",{value:p},PRUEBAS[p].n)));
+  return el("div",caja,el("label",{for:"ev-nom"},"Marcar un ensayo o una fecha en este día",nom),el("div",{class:"row"},el("div",{class:"grow"},tipo),el("div",{class:"grow"},pr)),
+    el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{const n=nom.value.trim();if(!n){toast("Ponle un nombre");return}
+      const ev={id:uid(),fecha:k,nombre:n,tipo:tipo.value,p:tipo.value==="ensayo"?pr.value:"todas",hecho:false};mutar(S=>{S.eventos.push(ev)});toast("Marcado en el calendario");render()}},"Marcar en el calendario"),
+      el("span",{class:"note grow"},"Las fechas oficiales las publica el DEMRE en demre.cl; los ensayos, tu colegio o preuniversitario.")))}
+function vProximas(){const h=hoy(),lim=addDays(h,45),l=S.eventos.filter(e=>e.fecha>h&&e.fecha<=lim).sort((a,b)=>a.fecha<b.fecha?-1:1);if(!l.length)return null;
+  const dias=k=>{const [y,m,d]=k.split("-").map(Number);return Math.round((new Date(y,m-1,d)-new Date(new Date().toDateString()))/864e5)};
+  return el("section",{class:"card"},el("h2",null,"Próximas fechas"),l.slice(0,5).map(e=>el("div",{class:"row"},el("span",{class:"grow"},(e.tipo==="ensayo"?"Ensayo: ":"")+e.nombre),el("span",{class:"note"},(dias(e.fecha)===1?"mañana":"en "+dias(e.fecha)+" días")+" · "+fechaCorta(e.fecha)))))}
+function vAnalisis(){if(!A.caja)return null;return el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Análisis: "+A.titulo),el("button",{class:"btn ghost",onclick:()=>{A.caja=null;render()}},"Cerrar")),A.caja,el("p",{class:"note"},"El análisis queda guardado en Progreso, en la sección Ensayos."))}
+function vPendienteEnsayo(){const h=hoy(),ev=S.eventos.filter(e=>e.tipo==="ensayo"&&!e.hecho&&e.fecha<=h).sort((a,b)=>a.fecha<b.fecha?-1:1)[0];if(!ev)return null;
+  const ps=ev.p==="todas"?Object.keys(PRUEBAS):[ev.p],campos={};
+  const filas=ps.map(p=>{const pu=el("input",{type:"number",id:"re-pu-"+p,min:"100",max:"1000",placeholder:"Puntaje","aria-label":"Puntaje de "+PRUEBAS[p].n}),bu=el("input",{type:"number",id:"re-bu-"+p,min:"0",max:String(DUR[p][0]),placeholder:"Buenas de "+DUR[p][0],"aria-label":"Buenas de "+PRUEBAS[p].n});campos[p]={pu,bu};
+    return el("div",{class:"row"},el("b",{style:"min-width:150px"},PRUEBAS[p].n),el("div",{class:"grow"},pu),el("div",{class:"grow"},bu))});
+  const det=el("textarea",{id:"re-det",placeholder:"Si tienes el detalle, escríbelo o pégalo: qué temas o preguntas fallaste, lo que dice el informe, cómo te sentiste con el tiempo."});
+  const foto=puedeImg?el("input",{type:"file",id:"re-foto",accept:"image/png,image/jpeg,image/webp"}):null;
+  return el("section",{class:"card reto"},el("span",{class:"note"},ev.fecha===h?"Hoy fue tu ensayo":"Ensayo del "+fechaCorta(ev.fecha)),el("h2",null,"¿Cómo te fue en "+ev.nombre+"?"),
+    el("p",{class:"note"},"Anota lo que tengas: puntaje, buenas, o ambos. Deja en blanco las pruebas que no rendiste."),filas,
+    el("label",{for:"re-det"},"Detalle (opcional)",det),foto?el("label",{for:"re-foto"},"Foto del informe de resultados (opcional)",foto):null,
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const res=[];
+      for(const p of ps){const a=campos[p].pu.value,b=campos[p].bu.value;if(!a&&!b)continue;const pu=Number(a),bu=Number(b),N=DUR[p][0];
+        if(a&&!(pu>=100&&pu<=1000)){toast("El puntaje de "+PRUEBAS[p].n+" va entre 100 y 1.000");return}
+        if(b&&!(Number.isInteger(bu)&&bu>=0&&bu<=N)){toast("Las buenas de "+PRUEBAS[p].n+" van entre 0 y "+N);return}
+        res.push({p,puntaje:a?pu:null,buenas:b?bu:null,total:b?N:null})}
+      if(!res.length){toast("Anota al menos un puntaje o las buenas de una prueba");return}
+      const d=det.value.trim(),f=foto&&foto.files[0],ids=[];
+      res.forEach(r=>{const it=Object.assign({id:uid(),ts:Date.now(),fecha:ev.fecha,nombre:ev.nombre,detalle:d,evento:ev.id,local:!dbListo||undefined},r);ids.push(it.id);listaAdd("ensayos",LS.ens,it)});
+      conFestejo(S=>{const e=S.eventos.find(x=>x.id===ev.id);if(e)e.hecho=true;S.perfil.ensayos=(S.perfil.ensayos||0)+res.length;S.perfil.xp+=40;cerrar(S)});
+      if(sample){A.titulo=ev.nombre;A.caja=cajaTutor([{role:"user",content:promptEnsayo(ev,res,d,!!f)}],f?[f]:null,null,t=>listaUpd("ensayos",LS.ens,ids[0],{analisis:t}));if(d.length>20)clasificarDetalle(d)}
+      render();scrollTo(0,0)}},sample?"Guardar y analizar (+40 XP)":"Guardar (+40 XP)"),
+      el("button",{class:"btn ghost",onclick:()=>{mutar(S=>{const e=S.eventos.find(x=>x.id===ev.id);if(e)e.hecho=true});render()}},"No lo rendí")))}
+function promptEnsayo(ev,res,det,conFoto){const ant=L.ensayos.filter(e=>e.puntaje&&e.evento!==ev.id).sort((a,b)=>a.fecha<b.fecha?1:-1).slice(0,6).map(e=>fechaCorta(e.fecha)+" "+PRUEBAS[e.p].c+": "+e.puntaje).join("; ");
+  const deb=recos().slice(0,5).map(x=>x.t+" ("+PRUEBAS[x.p].c+", "+x.mot+")").join("; ");
+  const temas=[...new Set(res.map(r=>r.p))].map(p=>PRUEBAS[p].n+": "+todosTemas([p]).map(x=>x.t).join(", ")).join("\n");
+  return TUTOR+"\n\nAnaliza el resultado de este ensayo de PAES.\nEnsayo: "+ev.nombre+" ("+fechaCorta(ev.fecha)+").\nResultados: "+res.map(r=>PRUEBAS[r.p].n+": "+(r.puntaje?r.puntaje+" puntos":"sin puntaje")+(r.buenas!=null?", "+r.buenas+" buenas de "+r.total:"")).join(" | ")+
+  "\nSu meta de puntaje por prueba: "+S.perfil.metaPuntaje+".\nEnsayos anteriores con puntaje: "+(ant||"ninguno registrado")+".\nTemas que la app ya detectó como débiles en su práctica: "+(deb||"ninguno todavía")+
+  ".\nDetalle que entregó el estudiante: "+(det||"no entregó detalle")+(conFoto?"\nAdjunta una foto del informe de resultados: úsala.":"")+
+  "\n\nTemario de las pruebas rendidas (usa estos nombres de temas):\n"+temas+
+  "\n\nResponde con estos títulos, cada uno en su propia línea: Cómo te fue (frente a la meta y a los ensayos anteriores, sin inventar datos) / Lo que más te costó / Tres prioridades para las próximas dos semanas (temas concretos del temario) / Para el próximo ensayo (un consejo de estrategia o manejo del tiempo). Si falta información para un análisis fino, dilo y pide lo que falta. Máximo 300 palabras."}
+async function clasificarDetalle(texto){try{const claves=todosTemas().map(x=>x.p+"|"+x.eje+"|"+x.t);
+  const v=await sample.json("Del siguiente detalle de un ensayo PAES, identifica hasta 5 temas de la lista en los que el estudiante falló o declara dificultad. Responde SOLO con JSON {\"claves\":[\"...\"]} usando claves exactas de la lista; lista vacía si no se puede saber.\n\nLista:\n"+claves.join("\n")+"\n\nDetalle:\n"+texto.slice(0,2500),{modelTier:"quick"});
+  ((v&&v.claves)||[]).filter(c=>claves.includes(c)).slice(0,5).forEach(c=>{const [p,eje,tema]=c.split("|");anotarDuda({p,eje,tema,ens:true});anotarDuda({p,eje,tema,ens:true})});if(ruta()==="#estudiar")render()}catch(e){}}
 
 function vPlan(){const h=hoy(),fa=faseActual();
   return[vCalendario(),el("section",{class:"card"},el("h2",null,"Tu plan hasta la PAES"),el("p",{class:"note"},"Cinco fases. Marca cada hito cuando lo cumplas."),
