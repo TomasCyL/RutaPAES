@@ -94,6 +94,9 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
 .scroll{overflow-x:auto}
 .reto{border:2px solid var(--gold)}
+.paso{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.paso.lock{opacity:.55}
+.paso.now b{color:var(--accent)}
 .op.sel{border-color:var(--accent);background:var(--soft)}
 .num.r{background:var(--soft);border-color:var(--accent);color:var(--accent)}.num.m{border-color:var(--gold)}.num.a{outline:3px solid var(--accent);outline-offset:1px}
 .pega{position:sticky;top:0;z-index:4}
@@ -231,8 +234,8 @@ const PAES_FECHA="2027-11-29";
 
 /* ---------- estado y guardado ---------- */
 const LS={e:"rutapaes.estado.v1",err:"rutapaes.errores.v1",ens:"rutapaes.ensayos.v1"};
-function vacio(){return{perfil:{xp:0,racha:0,mejorRacha:0,ultimoDia:"",n:0,ok:0,seg:0,maxSeg:0,rep:0,ensayos:0,desafios:0,metaDia:10,metaPuntaje:890,logros:{}},dias:{},stats:{},checks:{},temas:{},cal:{},dudas:{},desafios:{},desSkip:"",eventos:[]}}
-function normal(o){const b=vacio();o=o||{};return{perfil:Object.assign(b.perfil,o.perfil||{}),dias:o.dias||{},stats:o.stats||{},checks:o.checks||{},temas:o.temas||{},cal:o.cal||{},dudas:o.dudas||{},desafios:o.desafios||{},desSkip:o.desSkip||"",eventos:Array.isArray(o.eventos)?o.eventos:[]}}
+function vacio(){return{perfil:{xp:0,racha:0,mejorRacha:0,ultimoDia:"",n:0,ok:0,seg:0,maxSeg:0,rep:0,ensayos:0,desafios:0,metaDia:10,metaPuntaje:890,logros:{}},dias:{},stats:{},checks:{},temas:{},cal:{},dudas:{},desafios:{},desSkip:"",eventos:[],ruta:null}}
+function normal(o){const b=vacio();o=o||{};return{perfil:Object.assign(b.perfil,o.perfil||{}),dias:o.dias||{},stats:o.stats||{},checks:o.checks||{},temas:o.temas||{},cal:o.cal||{},dudas:o.dudas||{},desafios:o.desafios||{},desSkip:o.desSkip||"",eventos:Array.isArray(o.eventos)?o.eventos:[],ruta:o.ruta&&Array.isArray(o.ruta.acts)?o.ruta:null}}
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k===LS.e||k===LS.err||k===LS.ens)nubeSucia()}
 /* ---------- avance en la nube (versión independiente) ---------- */
@@ -259,6 +262,8 @@ function unir(a,b){const o=normal(clone(a.e)),B=normal(b.e),Z=nubeFoto?normal(nu
       if(l.p||r.p){u.p={};new Set(Object.keys(l.p||{}).concat(Object.keys(r.p||{}))).forEach(p=>{u.p[p]=suma((l.p||{})[p],(r.p||{})[p],(q.p||{})[p])})}
       if(l.b||r.b)u.b=Object.assign({},r.b,l.b);if("maxSeg" in l||"maxSeg" in r)u.maxSeg=mx(l.maxSeg,r.maxSeg);if("rep" in l||"rep" in r)u.rep=suma(l.rep,r.rep,q.rep);x[k]=u}};
   ["dias","stats","temas","dudas"].forEach(mapa);
+  {const ra=o.ruta,rb=B.ruta;if(rb&&(!ra||rb.gen>ra.gen)){const hechas=new Set(((ra&&ra.acts)||[]).filter(x=>x.ok).map(x=>x.id));o.ruta=clone(rb);o.ruta.acts.forEach(x=>{if(hechas.has(x.id))x.ok=true})}
+   else if(ra&&rb&&ra.gen===rb.gen){const hb=new Set(rb.acts.filter(x=>x.ok).map(x=>x.id));ra.acts.forEach(x=>{if(hb.has(x.id))x.ok=true});rb.acts.forEach(x=>{if(!ra.acts.some(y=>y.id===x.id))ra.acts.push(x)});for(const p in rb.q)ra.q[p]=Math.max(ra.q[p]||0,rb.q[p]||0);if((rb.bonus||"")>(ra.bonus||""))ra.bonus=rb.bonus}}
   o.checks=Object.assign({},B.checks,o.checks);o.cal=Object.assign({},B.cal,o.cal);
   for(const k in B.desafios)if(!o.desafios[k]||B.desafios[k].f>o.desafios[k].f)o.desafios[k]=B.desafios[k];
   if((B.desSkip||"")>(o.desSkip||""))o.desSkip=B.desSkip;
@@ -431,15 +436,55 @@ function barra(v,de,cls){return el("div",{class:"bar "+(cls||""),role:"progressb
 function faseActual(){const h=hoy();return FASES.find(f=>h>=f.de&&h<=f.a)||(h<FASES[0].de?FASES[0]:FASES[FASES.length-1])}
 function diasPara(){const [y,m,d]=PAES_FECHA.split("-").map(Number);return Math.max(0,Math.round((new Date(y,m-1,d)-new Date(new Date().toDateString()))/864e5))}
 
+/* ---------- Ruta del día: actividades en orden, cada una se desbloquea al completar la anterior ---------- */
+const COLA={M1:[],M2:[],CL:[],CI:[]};
+[["M1",PRUEBAS.M1.ejes],["M2",PRUEBAS.M2.ejes],["CL",PRUEBAS.CL.ejes],["CI",["Estructura atómica","Reacciones y estequiometría","Química orgánica","Biología común","Física común"]]]
+  .forEach(([p,ejes])=>ejes.forEach(eje=>PRUEBAS[p].temas[eje].forEach(t=>COLA[p].push({p,eje,t:t[0]}))));
+const necesita=()=>Math.max(1,Math.ceil(P.qs.length*.6));
+function rutaDe(St){return St.ruta||(St.ruta={acts:[],q:{M1:0,M2:0,CL:0,CI:0},gen:"",bonus:""})}
+function unidad(St,R,p){const pp=p==="M2"&&(R.q.M1||0)<COLA.M1.length?"M1":p; // M2 se apoya en M1: primero se termina M1
+  if((R.q[pp]||0)<COLA[pp].length)return COLA[pp][R.q[pp]++];
+  const deb=COLA[pp].map(u=>({u,s:St.temas[u.p+"|"+u.eje+"|"+u.t]})).sort((a,b)=>(a.s&&a.s.n?a.s.ok/a.s.n:0)-(b.s&&b.s.n?b.s.ok/b.s.n:0))[0].u; // cola terminada: refuerzo del tema más débil
+  return Object.assign({ref:true},deb)}
+function generarRuta(St){const h=hoy(),R=rutaDe(St);if(R.gen===h)return;R.acts=R.acts.filter(a=>!a.ok);const pl=planDia(h,St);
+  const pon=a=>{if(!R.acts.some(x=>x.id===a.id)){a.de=h;a.ok=false;R.acts.push(a)}};
+  if(R.acts.length<4){ // con mucho pendiente no se suma nada nuevo: primero ponerse al día
+    if(pl.tipo==="estudio")pl.p.forEach(p=>{const u=unidad(St,R,p);if(!u.ref)pon({id:h+"|L|"+u.p+"|"+u.t,tipo:"leccion",p:u.p,eje:u.eje,t:u.t});pon({id:h+"|P|"+u.p+"|"+u.t,tipo:"practica",p:u.p,eje:u.eje,t:u.t,ref:u.ref?1:0})});
+    else if(pl.tipo==="repaso"){const pend=L.errores.filter(e=>!e.resuelto).length;
+      if(pend)pon({id:h+"|R",tipo:"repaso",n:Math.min(3,pend),base:St.perfil.rep||0});else{const u=unidad(St,{q:{M1:99,M2:99,CL:99,CI:99}},"M1");pon({id:h+"|P|"+u.p+"|"+u.t,tipo:"practica",p:u.p,eje:u.eje,t:u.t,ref:1})}}
+    else if(pl.tipo==="ensayo"&&!pl.ev){const ps=(R.q.M1||0)<COLA.M1.length?["M1","CL"]:["M1","M2","CL","CI"];pon({id:h+"|E",tipo:"ensayo",p:ps[Math.floor(Number(h.slice(8))/7)%ps.length],base:St.perfil.ensayos||0})}}
+  R.gen=h}
+function actualizarRuta(St){const R=rutaDe(St);R.acts.forEach(a=>{if(a.ok)return;if(a.tipo==="repaso"&&(St.perfil.rep||0)-a.base>=a.n)a.ok=true;if(a.tipo==="ensayo"&&(St.perfil.ensayos||0)>a.base)a.ok=true});
+  if(R.acts.length&&R.acts.every(a=>a.ok)&&R.bonus!==hoy()){R.bonus=hoy();St.perfil.xp+=40}}
+function rutaAlDia(){const R=S.ruta;if(!R||R.gen!==hoy())return false;
+  if(R.acts.some(a=>!a.ok&&(a.tipo==="repaso"&&(S.perfil.rep||0)-a.base>=a.n||a.tipo==="ensayo"&&(S.perfil.ensayos||0)>a.base)))return false;
+  return!(R.acts.length&&R.acts.every(a=>a.ok)&&R.bonus!==hoy())}
+function completarAct(id){conFestejo(S=>{const a=rutaDe(S).acts.find(x=>x.id===id);if(a&&!a.ok){a.ok=true;S.perfil.xp+=a.tipo==="leccion"?10:15}actualizarRuta(S);cerrar(S)})}
+function cerrarActividad(){if(P.etapa!=="fin"||!P.act||P.actListo)return;P.actListo=true;if(P.ok>=necesita())completarAct(P.act)}
+function iniciarAct(a){
+  if(a.tipo==="leccion"){const d=(PRUEBAS[a.p].temas[a.eje].find(t=>t[0]===a.t)||[])[1]||"";abrirLeccion({p:a.p,eje:a.eje,t:a.t,d},a.id)}
+  else if(a.tipo==="practica"){Object.assign(P,{p:a.p,eje:a.eje,tema:a.t});location.hash="#practicar";empezar(null,a.id)}
+  else if(a.tipo==="repaso")location.hash="#progreso";
+  else if(a.tipo==="ensayo"){location.hash="#practicar";if(sample)iniciarEnsayo(a.p,15)}}
+function vRuta(pl){const h=hoy(),mirando=!!window.RutaTutor&&soloMirar();
+  if(!mirando&&!rutaAlDia())conFestejo(S=>{generarRuta(S);actualizarRuta(S);cerrar(S)});
+  const acts=(S.ruta&&S.ruta.acts)||[],sig=acts.findIndex(a=>!a.ok),hechas=acts.filter(a=>a.ok).length,atras=acts.some(a=>a.de<h&&!a.ok);
+  const titulo=a=>a.tipo==="leccion"?"Estudia: "+a.t:a.tipo==="practica"?(a.ref?"Refuerza: ":"Practica: ")+a.t:a.tipo==="repaso"?"Repasa "+a.n+(a.n===1?" error":" errores")+" de tu cuaderno":"Mini ensayo de "+PRUEBAS[a.p].n;
+  const detalle=a=>(a.tipo==="leccion"?PRUEBAS[a.p].n+" · lección con el tutor":a.tipo==="practica"?PRUEBAS[a.p].n+" · 5 preguntas, necesitas 3 buenas":a.tipo==="repaso"?"Acierta cada pregunta que fallaste antes":"15 preguntas con cronómetro")+(a.de<h?" · pendiente del "+fechaCorta(a.de).slice(0,5):"");
+  return el("section",{class:"card"},el("span",{class:"note"},"Hoy · "+textoDia(pl)),
+    el("div",{class:"row"},el("h2",{class:"grow"},!acts.length?(pl.tipo==="descanso"?"Hoy es descanso":"Sin actividades para hoy"):sig<0?"Ruta de hoy completa":atras?"Primero lo pendiente":"Tu ruta de hoy"),acts.length?el("span",{class:"note"},hechas+" de "+acts.length):null),
+    acts.length?barra(hechas,acts.length,sig<0?"ok":""):null,
+    !acts.length?el("p",{class:"note"},pl.tipo==="descanso"?"No hay nada pendiente. Descansar también es parte del plan y tu racha no se corta.":pl.tipo==="ensayo"?"Hoy es día de ensayo: ríndelo y anota el resultado.":"Vuelve mañana para tu próxima ruta, o practica libremente."):null,
+    acts.map((a,i)=>{const est=a.ok?"ok":i===sig?"now":"lock";
+      return el("div",{class:"paso "+est},el("span",{class:"tick"+(a.ok?" done":"")},a.ok?"✓":""),el("div",{class:"grow"},el("b",null,titulo(a)),el("div",{class:"note"},detalle(a))),
+        est==="now"&&!mirando?el("button",{class:"btn",onclick:()=>iniciarAct(a)},"Empezar"):est==="lock"?el("span",{class:"note"},"Bloqueada"):null)}),
+    acts.length&&sig>=0?el("p",{class:"note"},"Cada actividad se desbloquea al completar la anterior. Lo que no termines hoy queda primero mañana."):null,
+    acts.length&&sig<0?el("p",{class:"note"},"Ganaste 40 XP extra por completar la ruta. Si quieres seguir, practica libremente o acepta un desafío."):null)}
 function vHoy(){const ms=misiones(S),t=sumaSemana(S),f=faseActual(),pendientes=L.errores.filter(e=>!e.resuelto).length;
   const hechas=ms.filter(m=>m.v>=m.de).length;
   const pl=planDia(hoy());const ir=p=>()=>{Object.assign(P,{etapa:"inicio",p,eje:"",tema:""});location.hash="#practicar"};
   return[
-   el("section",{class:"card"},el("span",{class:"note"},"Hoy toca"),el("h2",null,textoDia(pl)),
-     pl.tipo==="descanso"?el("p",{class:"note"},"Día libre: descansar también es parte del plan y tu racha no se corta. Si igual quieres practicar, suma puntos."):
-     pl.tipo==="ensayo"?el("p",{class:"note"},"Rinde un ensayo completo con cronómetro y anota el puntaje en Progreso. Después revisa cada error con el tutor."):
-     pl.tipo==="repaso"?el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{location.hash="#progreso"}},"Ir a mi cuaderno de errores"),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Ver qué reforzar")):
-     pl.tipo==="estudio"?el("div",{class:"row"},pl.p.map(p=>el("button",{class:"btn ghost",onclick:ir(p)},"Practicar "+PRUEBAS[p].n)),el("button",{class:"btn ghost",onclick:()=>{location.hash="#estudiar"}},"Qué estudiar")):null),
+   vRuta(pl),
    window.RutaTutor&&!sample?el("section",{class:"card reto"},el("h2",null,"Entra para activar el tutor"),el("p",{class:"note"},"Con tu correo y el código de acceso se activan el tutor, las preguntas nuevas y los ensayos, y tu avance queda guardado en todos tus dispositivos."),el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{location.hash="#tutor"}},"Entrar"))):null,
    vAnalisis(),vPendienteEnsayo(),vProximas(),vDesafio(),
    el("section",{class:"card"},
@@ -462,10 +507,10 @@ function vPracticar(){
   if(X&&X.etapa)return vEnsayo();
   if(P.etapa==="cargando")return[el("section",{class:"card"},el("div",{class:"row"},el("div",{class:"spin"}),el("h2",null,"Preparando tu ronda…")),el("p",{class:"note"},"El tutor está escribiendo preguntas nuevas de "+PRUEBAS[P.p].n+" · "+(P.tema||P.eje)+". Toma unos segundos."))];
   if(P.etapa==="pregunta")return vPregunta();
-  if(P.etapa==="fin"){const gan=S.perfil.xp-P.xp0;return[el("section",{class:"card"},el("h2",null,P.desafio?(P.ok>=umbral()?"Desafío superado: "+P.desafio.t:"Desafío no superado: necesitabas "+umbral()+" buenas"):P.ok===P.qs.length?"Ronda perfecta":P.ok>=P.qs.length/2?"Buena ronda":"Ronda terminada"),
+  if(P.etapa==="fin"){const gan=S.perfil.xp-P.xp0;return[el("section",{class:"card"},el("h2",null,P.act?(P.ok>=necesita()?"Actividad completada":"Para avanzar necesitas "+necesita()+" buenas"):P.desafio?(P.ok>=umbral()?"Desafío superado: "+P.desafio.t:"Desafío no superado: necesitabas "+umbral()+" buenas"):P.ok===P.qs.length?"Ronda perfecta":P.ok>=P.qs.length/2?"Buena ronda":"Ronda terminada"),
      el("div",{class:"tiles"},el("div",{class:"tile"},el("div",{class:"big"},P.ok+"/"+P.qs.length),el("small",null,"correctas")),el("div",{class:"tile"},el("div",{class:"big"},"+"+gan),el("small",null,"XP en esta ronda"))),
      P.ok<P.qs.length?el("p",{class:"note"},"Los errores quedaron en tu cuaderno (en Progreso). Si los repasas y aciertas, cada uno vale 15 XP."):null,
-     el("div",{class:"row"},P.desafio&&P.ok<umbral()?el("button",{class:"btn",onclick:()=>empezar(P.desafio)},"Reintentar desafío"):el("button",{class:"btn",onclick:()=>empezar()},"Otra ronda igual"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";render()}},"Cambiar de tema"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";location.hash="#hoy"}},"Ver mis misiones")))]}
+     el("div",{class:"row"},P.act?(P.ok>=necesita()?el("button",{class:"btn",onclick:()=>{P.etapa="inicio";P.act=null;location.hash="#hoy"}},"Volver a mi ruta"):el("button",{class:"btn",onclick:()=>empezar(null,P.act)},"Reintentar la actividad")):P.desafio&&P.ok<umbral()?el("button",{class:"btn",onclick:()=>empezar(P.desafio)},"Reintentar desafío"):el("button",{class:"btn",onclick:()=>empezar()},"Otra ronda igual"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";render()}},"Cambiar de tema"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";location.hash="#hoy"}},"Ver mis misiones")))]}
   const ejes=PRUEBAS[P.p].ejes;
   return[el("section",{class:"card"},el("h2",null,"¿Qué practicamos?"),
     el("div",{class:"row",role:"group","aria-label":"Prueba"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(P.p===p),onclick:()=>{P.p=p;P.eje="";P.tema="";render()}},PRUEBAS[p].n))),
@@ -474,7 +519,7 @@ function vPracticar(){
     P.tema?el("div",{class:"row"},el("span",{class:"grow"},"Tema: "+P.tema),el("button",{class:"chip",onclick:()=>{P.tema="";render()}},"Quitar tema")):null,
     el("p",{class:"note"},sample?"Cada ronda trae 5 preguntas nuevas, hechas a tu nivel en ese eje. Si fallas, el tutor te explica por qué.":"El tutor aún no está conectado, así que la ronda usa preguntas de muestra. Conéctalo en Progreso, en la sección Ajustes."),
     el("div",{class:"row"},el("button",{class:"btn",onclick:()=>empezar()},"Empezar ronda de 5"))),vSimulado(),vOficial()]}
-async function empezar(des){P.desafio=des?{k:des.k,t:des.t}:null;const eje=P.eje||ejeDebil(P.p);P.etapa="cargando";P.ejeRonda=eje;const ejeSel=P.eje;P.eje=eje;render();P.eje=ejeSel;
+async function empezar(des,act){P.desafio=des?{k:des.k,t:des.t}:null;P.act=act||null;P.actListo=false;const eje=P.eje||ejeDebil(P.p);P.etapa="cargando";P.ejeRonda=eje;const ejeSel=P.eje;P.eje=eje;render();P.eje=ejeSel;
   let qs=null;P.deSemilla=false;if(sample){try{qs=await generar(P.p,eje,5,null,P.eje?P.tema:"")}catch(e){toast(e&&e.code==="rate_limited"?"Mucha demanda: usando preguntas de muestra":"No pude generar preguntas: usando las de muestra")}}
   if(!qs){qs=deSemilla(P.p,eje,5);P.deSemilla=true}
   Object.assign(P,{etapa:"pregunta",qs,i:0,ok:0,xp0:S.perfil.xp,repaso:null,elegida:null,orden:shuffle([0,1,2,3])});if(ruta()==="#practicar")render()}
@@ -482,7 +527,7 @@ function repasar(err){Object.assign(P,{etapa:"pregunta",qs:[clone(err.q)],i:0,ok
 function vPregunta(){const q=P.qs[P.i],resp=P.elegida!==null,okIdx=P.orden.indexOf(q.correcta);
   const ops=P.orden.map((orig,pos)=>el("button",{class:"op"+(resp?(pos===okIdx?" ok":pos===P.elegida?" bad":""):""),disabled:resp,onclick:()=>responder(pos)},el("b",null,"ABCD"[pos]),el("span",null,q.opciones[orig])));
   const out=[el("section",{class:"card"},
-    el("div",{class:"row"},el("span",{class:"note grow"},(P.repaso?"Repaso · ":P.desafio?"Desafío especial · ":"")+PRUEBAS[q.p].n+" · "+(q.tema||q.eje)+(P.deSemilla?" · pregunta de muestra":"")),el("span",{class:"note"},(P.i+1)+" de "+P.qs.length)),
+    el("div",{class:"row"},el("span",{class:"note grow"},(P.repaso?"Repaso · ":P.act?"Ruta de hoy · ":P.desafio?"Desafío especial · ":"")+PRUEBAS[q.p].n+" · "+(q.tema||q.eje)+(P.deSemilla?" · pregunta de muestra":"")),el("span",{class:"note"},(P.i+1)+" de "+P.qs.length)),
     barra(P.i+(resp?1:0),P.qs.length),
     q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),el("div",{class:"ops"},ops))];
   if(resp){const bien=P.elegida===okIdx,orig=P.orden[P.elegida];
@@ -491,7 +536,7 @@ function vPregunta(){const q=P.qs[P.i],resp=P.elegida!==null,okIdx=P.orden.index
     const fb=el("div",{class:"fb "+(bien?"ok":"bad")},el("strong",null,bien?"¡Correcta!":"No era esa. Veamos por qué."),
       !bien&&q.porque[orig]&&!/^correcta/i.test(q.porque[orig])?el("div",null,el("b",null,"Tu opción ("+"ABCD"[P.elegida]+"): "),q.porque[orig]):null,
       q.explicacion?el("div",null,el("b",null,"Resolución: "),q.explicacion):null);
-    const sig=el("button",{class:"btn",onclick:()=>{if(P.i+1<P.qs.length){P.i++;P.elegida=null;P.orden=shuffle([0,1,2,3])}else P.etapa=P.repaso?"inicio":"fin";if(P.repaso&&P.etapa==="inicio"){P.repaso=null;location.hash="#progreso"}cerrarDesafio();render();scrollTo(0,0)}},P.i+1<P.qs.length?"Siguiente pregunta":P.repaso?"Volver al cuaderno":"Ver resultado");
+    const sig=el("button",{class:"btn",onclick:()=>{if(P.i+1<P.qs.length){P.i++;P.elegida=null;P.orden=shuffle([0,1,2,3])}else P.etapa=P.repaso?"inicio":"fin";if(P.repaso&&P.etapa==="inicio"){P.repaso=null;location.hash="#progreso"}cerrarDesafio();cerrarActividad();render();scrollTo(0,0)}},P.i+1<P.qs.length?"Siguiente pregunta":P.repaso?"Volver al cuaderno":"Ver resultado");
     const acciones=el("div",{class:"row"},sig,
       sample?el("button",{class:"btn ghost",onclick:ev=>{ev.target.remove();zona.append(cajaTutor([{role:"user",content:bien?TUTOR+"\n\nEl estudiante respondió bien esta pregunta pero quiere entenderla mejor.\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+mostrada.enunciado+"\n"+letras(mostrada)+"\nCorrecta: "+"ABCD"[okIdx]+"\n\nExplica en pocas líneas la idea clave, por qué las otras opciones tientan y un atajo para resolverla más rápido. Termina invitándolo a preguntar.":promptError(mostrada,P.elegida)}],null,q))}},bien?"Quiero entenderla mejor":"Explícamelo paso a paso"):null);
     out.push(el("section",{class:"card"},fb,acciones,zona))}
@@ -711,7 +756,7 @@ function filaTema(x,conPrueba){const es=estadoTema(x.p,x.eje,x.t);
   return el("div",{class:"tema"},el("div",{class:"grow"},el("div",{class:"row"},el("b",null,x.t),el("span",{class:"est "+es.c},es.e)),el("div",{class:"note"},(conPrueba?PRUEBAS[x.p].n+" · "+x.eje+" · ":"")+x.d),x.mot?el("div",{class:"note"},"Por qué: "+x.mot+"."):null),
     el("div",{class:"row"},sample?el("button",{class:"chip",onclick:()=>abrirLeccion(x)},"Lección"):null,
       el("button",{class:"chip",onclick:()=>{Object.assign(P,{p:x.p,eje:x.eje,tema:x.t});location.hash="#practicar";empezar()}},"Practicar")))}
-function abrirLeccion(x){E.lec={x,caja:cajaTutor([{role:"user",content:TUTOR+"\n\nHaz una mini lección de \""+x.t+"\" ("+x.d+") para la PAES de "+PRUEBAS[x.p].n+", eje "+x.eje+". Usa estos títulos, cada uno en su propia línea: La idea clave (3 o 4 líneas) / Ejemplo resuelto (un ejercicio tipo PAES, paso a paso) / Errores típicos (2 o 3) / Ahora tú (un ejercicio corto para que responda en el chat; no des la respuesta). Máximo 250 palabras."}],null,{p:x.p,eje:x.eje,tema:x.t,sinInicial:true})};if(ruta()!=="#estudiar")location.hash="#estudiar";else render();scrollTo(0,0)}
+function abrirLeccion(x,act){E.lec={x,act:act||null,caja:cajaTutor([{role:"user",content:TUTOR+"\n\nHaz una mini lección de \""+x.t+"\" ("+x.d+") para la PAES de "+PRUEBAS[x.p].n+", eje "+x.eje+". Usa estos títulos, cada uno en su propia línea: La idea clave (3 o 4 líneas) / Ejemplo resuelto (un ejercicio tipo PAES, paso a paso) / Errores típicos (2 o 3) / Ahora tú (un ejercicio corto para que responda en el chat; no des la respuesta). Máximo 250 palabras."}],null,{p:x.p,eje:x.eje,tema:x.t,sinInicial:true})};if(ruta()!=="#estudiar")location.hash="#estudiar";else render();scrollTo(0,0)}
 /* Materias a repasar: salen de los errores por tema y de las veces que le pide ayuda al tutor */
 function recos(){return todosTemas().map(x=>{const k=x.p+"|"+x.eje+"|"+x.t,st=x.s||{n:0,ok:0},du=(S.dudas[k]||{}).n||0,fa=st.n-st.ok,debil=st.n>=2&&st.ok/st.n<.7;
   if(!debil&&du<2)return null;if(S.desafios[k]&&S.desafios[k].f>=addDays(hoy(),-7))return null;const mot=[];if(debil)mot.push("fallaste "+fa+" de "+st.n+" preguntas");if(du)mot.push((S.dudas[k]||{}).e?"te costó en un ensayo":"le pediste ayuda al tutor "+(du===1?"1 vez":du+" veces"));
@@ -730,7 +775,7 @@ async function clasificar(texto){try{const claves=todosTemas().map(x=>x.p+"|"+x.
   const c=v&&v.clave;if(claves.includes(c)){const [p,eje,tema]=c.split("|");anotarDuda({p,eje,tema})}}catch(e){}}
 function vEstudiar(){const out=[];
   if(E.lec)out.push(el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Lección: "+E.lec.x.t),el("button",{class:"btn ghost",onclick:()=>{E.lec=null;render()}},"Cerrar")),E.lec.caja,
-    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const x=E.lec.x;E.lec=null;Object.assign(P,{p:x.p,eje:x.eje,tema:x.t});location.hash="#practicar";empezar()}},"Practicar este tema"))));
+    el("div",{class:"row"},E.lec.act?el("button",{class:"btn",onclick:()=>{const id=E.lec.act;E.lec=null;completarAct(id);location.hash="#hoy"}},"Terminé de estudiar: seguir con mi ruta"):el("button",{class:"btn",onclick:()=>{const x=E.lec.x;E.lec=null;Object.assign(P,{p:x.p,eje:x.eje,tema:x.t});location.hash="#practicar";empezar()}},"Practicar este tema"))));
   out.push(vDesafio());const ref=recos().slice(0,4);
   out.push(el("section",{class:"card"},el("h2",null,"Materias a repasar"),ref.length?el("p",{class:"note"},"Salen de tus errores y de lo que más le preguntas al tutor. Parte por la lección y después practica."):el("p",{class:"note"},"Todavía no detecto materias débiles. Aparecen aquí cuando fallas varias preguntas de un mismo tema o le pides ayuda seguido al tutor."),ref.map(x=>filaTema(x,true))));
   const pl=planDia(hoy()),ps=pl.tipo==="estudio"?pl.p:null;let nuevos=todosTemas(ps).filter(x=>!x.s||!x.s.n);
