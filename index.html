@@ -238,13 +238,45 @@ const NUBE=window.RutaTutor&&window.RutaTutor.nube,LSTS="rutapaes.ts.v1";let nub
 const cfgT=()=>window.RutaTutor.config(),soloMirar=()=>!!cfgT().mirar;
 const ponTs=t=>{nubeTs=t;try{localStorage.setItem(LSTS,String(t))}catch(e){}};
 function nubeSucia(){if(!NUBE||nubeAdoptando)return;ponTs(Date.now());if(soloMirar()||!cfgT().url)return;clearTimeout(nubeT);nubeT=setTimeout(nubeSubir,4000)}
-async function nubeSubir(){if(!NUBE||soloMirar()||!cfgT().url)return;try{await NUBE.guardar({v:1,ts:nubeTs,e:S,err:L.errores,ens:L.ensayos});nubeEstado="ok"}catch(e){nubeEstado=e&&e.code==="sin_nube"?"sin":"error"}pintarNube()}
-async function nubeBajar(){if(!NUBE||!cfgT().url)return;
-  try{const r=await NUBE.leer();nubeEstado="ok";
-    if(r&&r.e&&r.e.perfil&&(r.ts>nubeTs||soloMirar()&&r.ts!==nubeTs)){
-      if(P.etapa==="pregunta"||P.etapa==="cargando"||(X&&X.etapa)){pintarNube();return} // no interrumpir una ronda o un ensayo
-      nubeAdoptando=true;S=normal(r.e);L.errores=Array.isArray(r.err)?r.err:[];L.ensayos=Array.isArray(r.ens)?r.ens:[];lsSet(LS.e,S);lsSet(LS.err,L.errores);lsSet(LS.ens,L.ensayos);nubeAdoptando=false;ponTs(r.ts);pintarTop();render()}
-    else if(!soloMirar()&&S.perfil.n&&(!r||r.ts<nubeTs)){if(!nubeTs)ponTs(Date.now());await nubeSubir()}
+let nubeBase=Number(lsGet("rutapaes.base.v1",0))||0,nubeEnCurso=false,nubeOtraVez=false; // nubeBase: versión de la nube que este dispositivo ya conoce
+let nubeFoto=lsGet("rutapaes.basee.v1",null); // copia del avance en la última sincronización: permite sumar lo hecho en cada dispositivo
+const ponBase=t=>{nubeBase=t;nubeFoto=clone(S);try{localStorage.setItem("rutapaes.base.v1",String(t));localStorage.setItem("rutapaes.basee.v1",JSON.stringify(nubeFoto))}catch(e){}};
+const ocupado=()=>P.etapa==="pregunta"||P.etapa==="cargando"||!!(X&&X.etapa);
+const local=()=>({e:S,err:L.errores,ens:L.ensayos});
+function adoptar(o,ts){nubeAdoptando=true;S=normal(o.e);L.errores=Array.isArray(o.err)?o.err:[];L.ensayos=Array.isArray(o.ens)?o.ens:[];lsSet(LS.e,S);lsSet(LS.err,L.errores);lsSet(LS.ens,L.ensayos);nubeAdoptando=false;ponTs(ts);pintarTop();if(!ocupado())render()}
+/* Une el avance de dos dispositivos sin perder lo de ninguno: en los contadores se queda con el mayor y en las listas junta todo. */
+function unir(a,b){const o=normal(clone(a.e)),B=normal(b.e),Z=nubeFoto?normal(nubeFoto):null,mx=(x,y)=>Math.max(x||0,y||0),pa=o.perfil,pb=B.perfil;
+  // contadores: lo de la nube más lo hecho aquí desde la última sincronización (sin copia previa: el mayor)
+  const suma=(x,y,z)=>Z?(y||0)+Math.max(0,(x||0)-(z||0)):mx(x,y);
+  ["xp","n","ok","rep","ensayos","desafios"].forEach(k=>{pa[k]=suma(pa[k],pb[k],Z&&Z.perfil[k])});
+  ["mejorRacha","maxSeg"].forEach(k=>{pa[k]=mx(pa[k],pb[k])});
+  if((pb.ultimoDia||"")>(pa.ultimoDia||"")){pa.racha=pb.racha;pa.ultimoDia=pb.ultimoDia}else if(pb.ultimoDia===pa.ultimoDia)pa.racha=mx(pa.racha,pb.racha);
+  pa.logros=Object.assign({},pb.logros,pa.logros);
+  const mapa=(nom)=>{const x=o[nom],y=B[nom],z=Z?Z[nom]:{};for(const k in y){const l=x[k],r=y[k],q=z[k]||{};if(!l){x[k]=r;continue}
+      const u=Object.assign({},r,l);u.n=suma(l.n,r.n,q.n);if("ok" in l||"ok" in r)u.ok=suma(l.ok,r.ok,q.ok);
+      if(l.p||r.p){u.p={};new Set(Object.keys(l.p||{}).concat(Object.keys(r.p||{}))).forEach(p=>{u.p[p]=suma((l.p||{})[p],(r.p||{})[p],(q.p||{})[p])})}
+      if(l.b||r.b)u.b=Object.assign({},r.b,l.b);if("maxSeg" in l||"maxSeg" in r)u.maxSeg=mx(l.maxSeg,r.maxSeg);if("rep" in l||"rep" in r)u.rep=suma(l.rep,r.rep,q.rep);x[k]=u}};
+  ["dias","stats","temas","dudas"].forEach(mapa);
+  o.checks=Object.assign({},B.checks,o.checks);o.cal=Object.assign({},B.cal,o.cal);
+  for(const k in B.desafios)if(!o.desafios[k]||B.desafios[k].f>o.desafios[k].f)o.desafios[k]=B.desafios[k];
+  if((B.desSkip||"")>(o.desSkip||""))o.desSkip=B.desSkip;
+  const porId=(x,y,fn)=>{const m=new Map();(y||[]).concat(x||[]).forEach(it=>{const p=m.get(it.id);m.set(it.id,p?fn(p,it):Object.assign({},it))});return[...m.values()]};
+  o.eventos=porId(o.eventos,B.eventos,(p,q)=>Object.assign({},p,q,{hecho:!!(p.hecho||q.hecho)}));
+  const err=porId(a.err,b.err,(p,q)=>Object.assign({},p,q,{resuelto:!!(p.resuelto||q.resuelto)})).sort((x,y)=>y.ts-x.ts);
+  const ens=porId(a.ens,b.ens,(p,q)=>Object.assign({},p,q,{analisis:q.analisis||p.analisis})).sort((x,y)=>y.ts-x.ts);
+  return{e:o,err,ens}}
+async function nubeSubir(){if(!NUBE||soloMirar()||!cfgT().url)return;if(nubeEnCurso){nubeOtraVez=true;return}nubeEnCurso=true;
+  try{do{nubeOtraVez=false;const r=await NUBE.leer();
+      if(r&&r.e&&r.e.perfil&&r.ts!==nubeBase)adoptar(unir(local(),r),Date.now()); // otro dispositivo guardó entremedio
+      const ts=nubeTs;await NUBE.guardar({v:1,ts,e:S,err:L.errores,ens:L.ensayos});ponBase(ts)}while(nubeOtraVez||nubeTs>nubeBase);nubeEstado="ok"}
+  catch(e){nubeEstado=e&&e.code==="sin_nube"?"sin":e&&e.code==="not_granted"?"codigo":"error"}
+  nubeEnCurso=false;pintarNube()}
+async function nubeBajar(){if(!NUBE||!cfgT().url||nubeEnCurso)return;
+  try{const r=await NUBE.leer();nubeEstado="ok";const hay=r&&r.e&&r.e.perfil;
+    if(soloMirar()){if(hay&&r.ts!==nubeTs)adoptar(r,r.ts)}
+    else if(hay&&r.ts!==nubeBase){if(nubeTs>nubeBase){adoptar(unir(local(),r),Date.now());await nubeSubir()}else{adoptar(r,r.ts);ponBase(r.ts)}}
+    else if(!hay&&(S.perfil.n||S.perfil.xp)){if(!nubeTs)ponTs(Date.now());await nubeSubir()}
+    else if(hay&&nubeTs>nubeBase)await nubeSubir()
   }catch(e){nubeEstado=e&&e.code==="sin_nube"?"sin":e&&e.code==="not_granted"?"codigo":"error"}pintarNube()}
 const textoNube=()=>!cfgT().url?"Conecta el Worker para guardar el avance en la nube.":({ok:soloMirar()?"Mostrando el avance guardado en la nube.":"Avance sincronizado con la nube.",sin:"El Worker aún no tiene el almacén AVANCE, así que el avance queda solo en este dispositivo.",codigo:"El código de acceso no coincide con el del Worker.",error:"No pude sincronizar con la nube. Se reintenta al volver a abrir la app o con la próxima respuesta.","":"Sincronizando con la nube…"})[nubeEstado];
 function pintarNube(){const e=$("#aj-nube");if(e)e.textContent=textoNube();if(NUBE&&soloMirar())aviso("Este dispositivo solo mira el avance: lo que respondas aquí no se guarda en la nube.")}
@@ -355,6 +387,9 @@ const TUTOR="Eres el tutor de un estudiante chileno de enseñanza media que prep
 function letras(q){return q.opciones.map((o,i)=>"ABCD"[i]+") "+o).join("\n")}
 function promptError(q,elegida){return TUTOR+"\n\nEl estudiante respondió mal esta pregunta de "+PRUEBAS[q.p].n+" (eje: "+q.eje+").\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+"Pregunta:\n"+q.enunciado+"\n\nOpciones:\n"+letras(q)+"\n\nMarcó: "+(elegida>=0?"ABCD"[elegida]:"ninguna, la dejó sin responder")+"\nCorrecta: "+"ABCD"[q.correcta]+"\n\nExplícale usando exactamente estos cuatro títulos, cada uno en su propia línea:\nDónde estuvo el error\n(qué razonamiento lleva a la opción que marcó y por qué no funciona)\nPaso a paso\n(la resolución correcta, numerada y corta)\nPara la próxima\n(una regla o señal concreta para no caer de nuevo)\nCompruébalo\n(una pregunta cortita, parecida, para que responda en el chat; no des su respuesta)"}
 function anotarDuda(c){if(!c||!c.tema)return;const k=c.p+"|"+c.eje+"|"+c.tema;mutar(S=>{const d=S.dudas[k]=S.dudas[k]||{n:0};d.n++;d.u=hoy();if(c.ens)d.e=1})}
+function camposFoto(id,texto){ // en el celular, el primer botón abre la cámara; el segundo, las fotos guardadas
+  const cam=el("input",{type:"file",id:id+"-cam",accept:"image/*",capture:"environment"}),gal=el("input",{type:"file",id:id+"-gal",accept:"image/png,image/jpeg,image/webp"});
+  return{nodo:el("div",{style:"display:flex;flex-direction:column;gap:8px"},el("label",{for:id+"-cam"},"Tomar una foto con la cámara"+texto,cam),el("label",{for:id+"-gal"},"O elegir una imagen guardada",gal)),archivo:()=>cam.files[0]||gal.files[0]}}
 function cajaTutor(mensajes,imagenes,ctx,alFinal){ // conversación con streaming; ctx = tema, para anotar las dudas
   let seg=0;if(ctx&&!ctx.sinInicial)anotarDuda(ctx);
   const caja=el("div",{class:"chat"});const hist=mensajes.slice();
@@ -551,12 +586,12 @@ function vTutor(){if(!sample)return[vAjustes()];
   if(T.caja)return[el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Tutor"),el("button",{class:"btn ghost",onclick:()=>{T.caja=null;render()}},"Revisar otro ejercicio")),T.caja)];
   const enun=el("textarea",{id:"tu-enun",placeholder:"Copia aquí el enunciado y las alternativas"});
   const mio=el("textarea",{id:"tu-mio",placeholder:"Qué marcaste y cómo lo resolviste. Mientras más detalle, mejor encuentro el error."});
-  const foto=puedeImg?el("input",{type:"file",id:"tu-foto",accept:"image/png,image/jpeg,image/webp"}):null;
+  const foto=puedeImg?camposFoto("tu-foto"," (el ejercicio y tu desarrollo)"):null;
   return[el("section",{class:"card"},el("h2",null,"Trae un ejercicio que te salió mal"),
     el("p",{class:"note"},"De un ensayo, del colegio o de una guía. El tutor busca dónde se torció tu razonamiento y te lo explica."),
     el("label",{for:"tu-enun"},"El ejercicio",enun),el("label",{for:"tu-mio"},"Tu respuesta o desarrollo",mio),
-    foto?el("label",{for:"tu-foto"},"O sube una foto del ejercicio y de tu desarrollo",foto):null,
-    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const a=enun.value.trim(),b=mio.value.trim(),f=foto&&foto.files[0];if(!a&&!f){toast("Escribe el ejercicio o sube una foto");return}
+    foto?foto.nodo:null,
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const a=enun.value.trim(),b=mio.value.trim(),f=foto&&foto.archivo();if(!a&&!f){toast("Escribe el ejercicio o sube una foto");return}
       const msg=TUTOR+"\n\nEl estudiante trae un ejercicio propio"+(f?" (adjunta una foto)":"")+".\n\nEjercicio:\n"+(a||"(está en la foto)")+"\n\nSu respuesta o desarrollo:\n"+(b||"(no escribió su desarrollo"+(f?"; revisa si aparece en la foto":"")+")")+"\n\nPrimero resuelve el ejercicio tú mismo. Luego responde con estos títulos, cada uno en su línea: Dónde estuvo el error / Paso a paso / Para la próxima / Compruébalo (una pregunta cortita parecida, sin dar la respuesta). Si no escribió su desarrollo, explica los errores más comunes en este tipo de ejercicio. Si falta información para resolverlo, pídela.";
       T.caja=cajaTutor([{role:"user",content:msg}],f?[f]:null);render();if(a)clasificar(a)}},"Revisar con el tutor")))]}
 
@@ -576,7 +611,7 @@ function vAjustes(){const c=window.RutaTutor.config();
       try{await window.RutaTutor.probar();sample=window.RutaTutor.sample;puedeImg=true;toast("Tutor conectado");render();nubeBajar()}
       catch(e){sample=null;est.textContent=e&&e.code==="not_granted"?"El código de acceso no coincide con el del Worker.":e&&e.code==="rate_limited"?"El tutor está con mucha demanda. Prueba de nuevo en un minuto.":"No pude conectar. Revisa la dirección y tu conexión a internet."}}},"Guardar y probar"),est),
     el("h3",null,"Avance en la nube"),el("p",{class:"note",id:"aj-nube"},textoNube()),
-    el("p",{class:"note"},"El avance se guarda en este dispositivo y, si el Worker tiene el almacén AVANCE, también en la nube. Para verlo desde otro equipo, abre la app ahí, conecta el mismo Worker y marca la casilla de solo mirar."),
+    el("p",{class:"note"},"El avance se guarda en este dispositivo y en la nube. Para seguir en otro equipo (el computador o otro celular), abre la app ahí, escribe el mismo código y toca Guardar y probar: el avance aparece solo y lo que hagas en uno se ve en el otro. La casilla de solo mirar es para quien quiera ver el avance sin cambiarlo."),
     el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{nubeEstado="";pintarNube();nubeBajar()}},"Actualizar ahora")),
     el("h3",null,"Respaldo manual"),
     el("p",{class:"note"},"Copia un respaldo si quieres guardarlo aparte (por ejemplo, enviártelo por WhatsApp) y pégalo aquí para recuperarlo."),
@@ -715,17 +750,17 @@ function vPendienteEnsayo(){const h=hoy(),ev=S.eventos.filter(e=>e.tipo==="ensay
   const filas=ps.map(p=>{const pu=el("input",{type:"number",id:"re-pu-"+p,min:"100",max:"1000",placeholder:"Puntaje","aria-label":"Puntaje de "+PRUEBAS[p].n}),bu=el("input",{type:"number",id:"re-bu-"+p,min:"0",max:String(DUR[p][0]),placeholder:"Buenas de "+DUR[p][0],"aria-label":"Buenas de "+PRUEBAS[p].n});campos[p]={pu,bu};
     return el("div",{class:"row"},el("b",{style:"min-width:150px"},PRUEBAS[p].n),el("div",{class:"grow"},pu),el("div",{class:"grow"},bu))});
   const det=el("textarea",{id:"re-det",placeholder:"Si tienes el detalle, escríbelo o pégalo: qué temas o preguntas fallaste, lo que dice el informe, cómo te sentiste con el tiempo."});
-  const foto=puedeImg?el("input",{type:"file",id:"re-foto",accept:"image/png,image/jpeg,image/webp"}):null;
+  const foto=puedeImg?camposFoto("re-foto"," (el informe de resultados, opcional)"):null;
   return el("section",{class:"card reto"},el("span",{class:"note"},ev.fecha===h?"Hoy fue tu ensayo":"Ensayo del "+fechaCorta(ev.fecha)),el("h2",null,"¿Cómo te fue en "+ev.nombre+"?"),
     el("p",{class:"note"},"Anota lo que tengas: puntaje, buenas, o ambos. Deja en blanco las pruebas que no rendiste."),filas,
-    el("label",{for:"re-det"},"Detalle (opcional)",det),foto?el("label",{for:"re-foto"},"Foto del informe de resultados (opcional)",foto):null,
+    el("label",{for:"re-det"},"Detalle (opcional)",det),foto?foto.nodo:null,
     el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{const res=[];
       for(const p of ps){const a=campos[p].pu.value,b=campos[p].bu.value;if(!a&&!b)continue;const pu=Number(a),bu=Number(b),N=DUR[p][0];
         if(a&&!(pu>=100&&pu<=1000)){toast("El puntaje de "+PRUEBAS[p].n+" va entre 100 y 1.000");return}
         if(b&&!(Number.isInteger(bu)&&bu>=0&&bu<=N)){toast("Las buenas de "+PRUEBAS[p].n+" van entre 0 y "+N);return}
         res.push({p,puntaje:a?pu:null,buenas:b?bu:null,total:b?N:null})}
       if(!res.length){toast("Anota al menos un puntaje o las buenas de una prueba");return}
-      const d=det.value.trim(),f=foto&&foto.files[0],ids=[];
+      const d=det.value.trim(),f=foto&&foto.archivo(),ids=[];
       res.forEach(r=>{const it=Object.assign({id:uid(),ts:Date.now(),fecha:ev.fecha,nombre:ev.nombre,detalle:d,evento:ev.id,local:!dbListo||undefined},r);ids.push(it.id);listaAdd("ensayos",LS.ens,it)});
       conFestejo(S=>{const e=S.eventos.find(x=>x.id===ev.id);if(e)e.hecho=true;S.perfil.ensayos=(S.perfil.ensayos||0)+res.length;S.perfil.xp+=40;cerrar(S)});
       if(sample){A.titulo=ev.nombre;A.caja=cajaTutor([{role:"user",content:promptEnsayo(ev,res,d,!!f)}],f?[f]:null,null,t=>listaUpd("ensayos",LS.ens,ids[0],{analisis:t}));if(d.length>20)clasificarDetalle(d)}
