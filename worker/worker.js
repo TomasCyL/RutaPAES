@@ -5,6 +5,7 @@
      CODIGO             código de acceso que inventas tú; se escribe una vez en la app
    Almacén opcional (KV), con el nombre de enlace AVANCE: guarda el avance para verlo desde otro dispositivo.
    Variables opcionales:
+     CORREOS            correos que pueden entrar sin código, separados por coma
      ORIGEN             dirección de la app (https://usuario.github.io) para aceptar solo ese sitio
      MODELO, MODELO_RAPIDO  para cambiar los modelos sin tocar el código */
 const MODELO = "claude-opus-5-5";
@@ -20,14 +21,17 @@ export default {
     };
     const responder = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", ...cors } });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (!env.ANTHROPIC_API_KEY || !env.CODIGO) return responder(500, { error: "Faltan los secretos ANTHROPIC_API_KEY o CODIGO" });
-    if (req.headers.get("x-codigo") !== env.CODIGO) return responder(401, { error: "Código de acceso incorrecto" });
+    if (!env.ANTHROPIC_API_KEY || !(env.CODIGO || env.CORREOS)) return responder(500, { error: "Faltan los secretos ANTHROPIC_API_KEY o CODIGO" });
+    // Entra quien trae el código de acceso o un correo de la lista CORREOS (variable opcional, correos separados por coma)
+    const perfil = (req.headers.get("x-perfil") || "").trim().toLowerCase();
+    const lista = (env.CORREOS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+    const conCodigo = !!env.CODIGO && req.headers.get("x-codigo") === env.CODIGO;
+    if (!conCodigo && !(perfil && lista.includes(perfil))) return responder(401, { error: "Código de acceso incorrecto o correo no autorizado" });
 
     // Avance en la nube: un solo documento con todo el progreso
     if (new URL(req.url).pathname.endsWith("/avance")) {
       if (!env.AVANCE) return responder(501, { error: "Falta el almacén KV con el enlace AVANCE" });
       // Cada correo tiene su propio avance; sin correo se usa el avance general
-      const perfil = (req.headers.get("x-perfil") || "").trim().toLowerCase();
       if (perfil && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(perfil) || perfil.length > 120) return responder(400, { error: "Correo inválido" });
       const clave = perfil ? "avance:" + perfil : "principal";
       if (req.method === "GET") {

@@ -33,6 +33,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:12px;padding:14px 0 4px;flex-wrap:wrap}
 .top h1{font-size:22px;font-weight:800;flex:1;min-width:140px}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+#t-cuenta{cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pill.hot{color:var(--hot)}.pill.lvl{color:var(--accent)}
 .flame{width:14px;height:18px;background:var(--hot);border-radius:50% 50% 50% 50%/60% 60% 40% 40%;transform:rotate(0);clip-path:polygon(50% 0,85% 35%,100% 65%,80% 100%,20% 100%,0 65%,25% 40%,35% 55%)}
 .xpbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
@@ -128,6 +129,7 @@ div.op{cursor:default}
     <h1>Ruta PAES 2027</h1>
     <span class="pill hot" title="Días seguidos cumpliendo tu meta"><span class="flame"></span><span id="t-racha">0</span> días</span>
     <span class="pill lvl" id="t-nivel">Nivel 1</span>
+    <button class="pill" id="t-cuenta" hidden title="Cuenta conectada"></button>
   </header>
   <div>
     <div class="xpbar"><i id="t-xp" style="width:0%"></i></div>
@@ -379,7 +381,8 @@ function toast(t){const n=el("div",{class:"toast"},t);setTimeout(()=>{$("#toasts
 function confeti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const c=$("#confeti"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
   const col=["#2F5BEA","#F2603A","#E0A100","#168A5B","#7C98FF"];const ps=Array.from({length:90},()=>({x:innerWidth/2,y:innerHeight*.3,vx:(Math.random()-.5)*14,vy:-Math.random()*12-3,s:5+Math.random()*6,c:col[Math.floor(Math.random()*col.length)],r:Math.random()*6}));
   let f=0;(function paso(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.r+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});if(++f<110)requestAnimationFrame(paso);else x.clearRect(0,0,c.width,c.height)})()}
-function pintarTop(){const lv=nivel(S.perfil.xp);$("#t-racha").textContent=rachaVisible(S);$("#t-nivel").textContent="Nivel "+lv.n+" · "+lv.nombre;$("#t-xp").style.width=lv.pct+"%";
+function pintarTop(){const cu=$("#t-cuenta");if(cu){const m=window.RutaTutor&&cfgT().correo;cu.hidden=!m;cu.textContent=m?m+(soloMirar()?" · solo mirar":""):""}
+  const lv=nivel(S.perfil.xp);$("#t-racha").textContent=rachaVisible(S);$("#t-nivel").textContent="Nivel "+lv.n+" · "+lv.nombre;$("#t-xp").style.width=lv.pct+"%";
   $("#t-xptxt").textContent=S.perfil.n||S.perfil.xp?nf(S.perfil.xp)+" XP · te faltan "+nf(lv.falta)+" para el nivel "+(lv.n+1):"Responde tu primera pregunta para empezar a sumar puntos."}
 
 /* ---------- tutor (IA) ---------- */
@@ -422,7 +425,8 @@ function ejeDebil(p){const con=PRUEBAS[p].ejes.map(e=>({e,s:S.stats[p+"|"+e]}));
 const ruta=()=>["#hoy","#estudiar","#practicar","#tutor","#progreso","#plan"].includes(location.hash)?location.hash:"#hoy";
 const P={etapa:"inicio",p:"M1",eje:"",tema:"",qs:[],i:0,orden:[],elegida:null,ok:0,xp0:0,repaso:null,deSemilla:false};
 function render(){const r=ruta();document.querySelectorAll("nav a").forEach(a=>a.getAttribute("href")===r?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
-  const v=$("#vista");v.replaceChildren(...({"#hoy":vHoy,"#estudiar":vEstudiar,"#practicar":vPracticar,"#tutor":vTutor,"#progreso":vProgreso,"#plan":vPlan})[r]().filter(Boolean));pintarTop()}
+  const v=$("#vista"),fuera=!!window.RutaTutor&&!cfgT().correo;document.querySelector("nav").hidden=fuera;if(fuera){v.replaceChildren(vLogin());pintarTop();return}
+  v.replaceChildren(...({"#hoy":vHoy,"#estudiar":vEstudiar,"#practicar":vPracticar,"#tutor":vTutor,"#progreso":vProgreso,"#plan":vPlan})[r]().filter(Boolean));pintarTop()}
 function barra(v,de,cls){return el("div",{class:"bar "+(cls||""),role:"progressbar","aria-valuenow":v,"aria-valuemax":de},el("i",{style:"width:"+Math.min(100,de?v/de*100:0)+"%"}))}
 function faseActual(){const h=hoy();return FASES.find(f=>h>=f.de&&h<=f.a)||(h<FASES[0].de?FASES[0]:FASES[FASES.length-1])}
 function diasPara(){const [y,m,d]=PAES_FECHA.split("-").map(Number);return Math.max(0,Math.round((new Date(y,m-1,d)-new Date(new Date().toDateString()))/864e5))}
@@ -597,6 +601,35 @@ function vTutor(){if(!sample)return[vAjustes()];
       T.caja=cajaTutor([{role:"user",content:msg}],f?[f]:null);render();if(a)clasificar(a)}},"Revisar con el tutor")))]}
 
 /* ---------- Ajustes (solo en la versión independiente) ---------- */
+/* ---------- Entrada con correo (versión independiente) ---------- */
+const LG={pideCodigo:false,msg:"",mail:""};
+function limpiarLocal(){nubeAdoptando=true;S=vacio();L.errores=[];L.ensayos=[];lsSet(LS.e,S);lsSet(LS.err,[]);lsSet(LS.ens,[]);nubeAdoptando=false;ponTs(0);ponBase(0);nubeFoto=null;try{localStorage.removeItem("rutapaes.basee.v1")}catch(e){}}
+async function entrar(mail,cod,recordar,mirar,est){const c=cfgT(),codigo=cod||c.codigo||"";
+  est.textContent="Entrando…";window.RutaTutor.guardar(c.url,codigo,mirar,mail,recordar);
+  try{await window.RutaTutor.probar()}
+  catch(e){window.RutaTutor.salir();
+    if(e&&e.code==="not_granted"){LG.pideCodigo=true;LG.mail=mail;LG.msg=cod?"Ese código de acceso no es correcto.":"Primera vez en este equipo: escribe también el código de acceso. Solo se pide una vez.";render();return}
+    est.textContent=e&&e.code==="rate_limited"?"Hay mucha demanda en este momento. Prueba de nuevo en un minuto.":"No pude conectar. Revisa tu conexión a internet y vuelve a intentar.";return}
+  const ult=lsGet("rutapaes.ultimo","");if(ult&&ult!==mail)limpiarLocal(); // otra persona usó este equipo: no se mezclan los avances
+  try{localStorage.setItem("rutapaes.ultimo",JSON.stringify(mail))}catch(e){}
+  LG.pideCodigo=false;LG.msg="";sample=window.RutaTutor.sample;puedeImg=true;aviso("");toast("Entraste como "+mail);render();nubeBajar()}
+function cerrarSesion(){window.RutaTutor.salir();sample=null;aviso("");LG.pideCodigo=false;LG.msg="";render();scrollTo(0,0)}
+function vLogin(){const c=cfgT(),ult=lsGet("rutapaes.ultimo","");
+  const co=el("input",{type:"email",id:"lg-correo",value:LG.mail||ult||"",placeholder:"tu-correo@ejemplo.com",inputmode:"email",autocapitalize:"off",autocomplete:"email"});
+  const cod=LG.pideCodigo?el("input",{type:"text",id:"lg-cod",placeholder:"Código de acceso",autocapitalize:"off",autocomplete:"off"}):null;
+  const rec=el("input",{type:"checkbox",id:"lg-rec",checked:true}),mir=el("input",{type:"checkbox",id:"lg-mir",checked:!!c.mirar});
+  const est=el("span",{class:"note",role:"status"},LG.msg);
+  return el("section",{class:"card"},el("h2",null,"Entra con tu correo"),
+    el("p",{class:"note"},"Tu avance queda guardado con tu correo, así que lo ves igual en el celular y en el computador."),
+    el("form",{style:"display:flex;flex-direction:column;gap:12px",onsubmit:ev=>{ev.preventDefault();const m=co.value.trim().toLowerCase();
+        if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(m)){est.textContent="Escribe un correo válido.";return}
+        if(cod&&!cod.value.trim()){est.textContent="Escribe el código de acceso.";return}
+        entrar(m,cod?cod.value.trim():"",rec.checked,mir.checked,est)}},
+      el("label",{for:"lg-correo"},"Correo",co),cod?el("label",{for:"lg-cod"},"Código de acceso",cod):null,
+      el("label",{class:"check",for:"lg-rec"},rec,"Recordar mi correo en este equipo"),
+      el("label",{class:"check",for:"lg-mir"},mir,"Solo quiero mirar el avance (papá o mamá)"),
+      el("div",{class:"row"},el("button",{class:"btn",type:"submit"},"Entrar"),est)),
+    el("p",{class:"note"},"Si marcas Recordar, la próxima vez la app entra directo. En un equipo compartido, déjalo sin marcar."))}
 function vAjustes(){const c=window.RutaTutor.config();
   const u=el("input",{type:"text",id:"aj-url",value:c.url||"https://ruta-paes-tutor.t-carbone-o.workers.dev",placeholder:"https://ruta-paes-tutor.t-carbone-o.workers.dev",inputmode:"url",autocapitalize:"off",autocomplete:"off"});
   const k=el("input",{type:"text",id:"aj-cod",value:c.codigo||"",placeholder:"El código que definiste en el Worker",autocapitalize:"off",autocomplete:"off"});
@@ -604,8 +637,9 @@ function vAjustes(){const c=window.RutaTutor.config();
   const mk=el("input",{type:"checkbox",id:"aj-mirar",checked:!!c.mirar});
   const co=el("input",{type:"email",id:"aj-correo",value:c.correo||"",placeholder:"correo@ejemplo.com",inputmode:"email",autocapitalize:"off",autocomplete:"email"});
   const resp=el("textarea",{id:"aj-resp",placeholder:"Pega aquí un respaldo para restaurarlo"});let conf=false;
-  return el("section",{class:"card"},el("h2",null,c.correo&&sample?"Sesión: "+c.correo:"Entrar"),el("h3",null,"Cuenta y tutor"),
-    el("p",{class:"note"},"Entra con el mismo correo y el mismo código en el celular y en el computador: el avance queda asociado a ese correo y aparece en todos. El correo solo identifica el avance; no se envía ningún mensaje ni se usa contraseña."),
+  return el("section",{class:"card"},el("h2",null,"Tu cuenta"),el("p",null,"Conectado como ",el("b",null,c.correo||"sin correo"),soloMirar()?" (solo mirar)":""),
+    el("div",{class:"row"},el("button",{class:"btn ghost",onclick:cerrarSesion},"Cerrar sesión o cambiar de correo")),
+    el("details",{class:"rev"},el("summary",null,"Opciones avanzadas"),el("p",{class:"note"},"Aquí se pueden cambiar el correo, el código de acceso o la dirección del intermediario. Normalmente no hace falta tocar nada."),
     el("label",{for:"aj-correo"},"Correo de quien estudia",co),el("label",{for:"aj-cod"},"Código de acceso",k),el("label",{for:"aj-url"},"Dirección del Worker",u),
     el("label",{class:"check",for:"aj-mirar"},mk,"Este dispositivo solo mira el avance (para el papá o la mamá)"),
     el("div",{class:"row"},el("button",{class:"btn",onclick:async()=>{if(!/^https:\/\//.test(u.value.trim())){est.textContent="La dirección debe empezar con https://";return}
@@ -614,7 +648,7 @@ function vAjustes(){const c=window.RutaTutor.config();
       if(antes&&antes!==mail){ // cambio de cuenta en este dispositivo: se parte limpio para no mezclar el avance de dos personas
         nubeAdoptando=true;S=vacio();L.errores=[];L.ensayos=[];lsSet(LS.e,S);lsSet(LS.err,[]);lsSet(LS.ens,[]);nubeAdoptando=false;ponTs(0);ponBase(0);nubeFoto=null;try{localStorage.removeItem("rutapaes.basee.v1")}catch(e){}pintarTop()}
       try{await window.RutaTutor.probar();sample=window.RutaTutor.sample;puedeImg=true;toast("Tutor conectado");render();nubeBajar()}
-      catch(e){sample=null;est.textContent=e&&e.code==="not_granted"?"El código de acceso no coincide con el del Worker.":e&&e.code==="rate_limited"?"El tutor está con mucha demanda. Prueba de nuevo en un minuto.":"No pude conectar. Revisa la dirección y tu conexión a internet."}}},"Guardar y probar"),est),
+      catch(e){sample=null;est.textContent=e&&e.code==="not_granted"?"El código de acceso no coincide con el del Worker.":e&&e.code==="rate_limited"?"El tutor está con mucha demanda. Prueba de nuevo en un minuto.":"No pude conectar. Revisa la dirección y tu conexión a internet."}}},"Guardar y probar"),est)),
     el("h3",null,"Avance en la nube"),el("p",{class:"note",id:"aj-nube"},textoNube()),
     el("p",{class:"note"},"El avance se guarda en este dispositivo y en la nube. Para seguir en otro equipo (el computador o otro celular), abre la app ahí, escribe el mismo código y toca Guardar y probar: el avance aparece solo y lo que hagas en uno se ve en el otro. La casilla de solo mirar es para quien quiera ver el avance sin cambiarlo."),
     el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{nubeEstado="";pintarNube();nubeBajar()}},"Actualizar ahora")),
@@ -794,6 +828,7 @@ function vPlan(){const h=hoy(),fa=faseActual();
 
 addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 render();iniciarNube();
+{const cu=$("#t-cuenta");if(cu)cu.addEventListener("click",()=>{location.hash="#progreso";setTimeout(()=>{const e=document.getElementById("aj-resp");if(e)e.closest("section").scrollIntoView({block:"start"})},80)})}
 nubeBajar();document.addEventListener("visibilitychange",()=>{if(!document.hidden)nubeBajar()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>

@@ -4,8 +4,21 @@
 (function () {
   "use strict";
   var LS = "rutapaes.tutor.v1";
-  function config() { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } }
-  function guardar(url, codigo, mirar, correo) { try { localStorage.setItem(LS, JSON.stringify({ url: url, codigo: codigo, mirar: !!mirar, correo: String(correo || "").trim().toLowerCase() })); } catch (e) {} }
+  var WORKER = "https://ruta-paes-tutor.t-carbone-o.workers.dev"; // dirección del intermediario (no es un secreto)
+  var LSCOD = "rutapaes.codigo";
+  function lee(st) { try { return JSON.parse(st.getItem(LS)); } catch (e) { return null; } }
+  // La sesión vive en sessionStorage; si se eligió "recordar", también en localStorage.
+  function config() {
+    var c = lee(sessionStorage) || lee(localStorage) || {};
+    if (!c.url) c.url = WORKER;
+    try { if (c.codigo && !localStorage.getItem(LSCOD)) localStorage.setItem(LSCOD, c.codigo); if (!c.codigo) c.codigo = localStorage.getItem(LSCOD) || ""; } catch (e) {}
+    return c;
+  }
+  function salir() { try { sessionStorage.removeItem(LS); localStorage.removeItem(LS); } catch (e) {} }
+  function guardar(url, codigo, mirar, correo, recordar) {
+    var o = JSON.stringify({ url: url || WORKER, codigo: codigo || "", mirar: !!mirar, correo: String(correo || "").trim().toLowerCase() });
+    try { sessionStorage.setItem(LS, o); if (codigo) localStorage.setItem(LSCOD, codigo); if (recordar === false) localStorage.removeItem(LS); else localStorage.setItem(LS, o); } catch (e) {}
+  }
   function fallo(code, message) { return { code: code, message: message }; }
 
   // Achica las fotos del teléfono antes de enviarlas (máx. 1600 px, JPEG)
@@ -26,7 +39,7 @@
     var c = config();
     if (!c.url) throw fallo("not_configured", "Falta conectar el tutor");
     var r;
-    try { r = await fetch(c.url, { method: "POST", headers: { "content-type": "application/json", "x-codigo": c.codigo || "" }, body: JSON.stringify(body) }); }
+    try { r = await fetch(c.url, { method: "POST", headers: { "content-type": "application/json", "x-codigo": c.codigo || "", "x-perfil": c.correo || "" }, body: JSON.stringify(body) }); }
     catch (e) { throw fallo("unavailable", "Sin conexión con el tutor"); }
     if (!r.ok) throw fallo(r.status === 429 || r.status === 529 ? "rate_limited" : r.status === 401 || r.status === 403 ? "not_granted" : "unavailable", "Error " + r.status);
     if (!body.stream) {
@@ -81,7 +94,7 @@
   }
   var nube = { leer: function () { return pedir("GET"); }, guardar: function (o) { return pedir("PUT", JSON.stringify(o)); } };
 
-  window.RutaTutor = { config: config, guardar: guardar, probar: probar, sample: sample, nube: nube };
+  window.RutaTutor = { config: config, guardar: guardar, salir: salir, probar: probar, sample: sample, nube: nube };
   // La app pide sus capacidades con claude.use(); fuera de Claude las entrega este archivo.
-  window.claude = { use: async function (n) { return n === "sample" && config().url ? sample : null; } };
+  window.claude = { use: async function (n) { return n === "sample" && config().correo ? sample : null; } };
 })();
