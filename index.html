@@ -285,16 +285,32 @@ const PATRON=[["M1"],["M2"],["CI"],["M1","CL"],["M2","CI"]];
 const FERIADOS=["2026-12-25","2027-01-01","2027-09-18","2027-09-19"];
 function dow(k){const [y,m,d]=k.split("-").map(Number);return(new Date(y,m-1,d).getDay()+6)%7}
 function faseDe(k){return FASES.find(f=>k>=f.de&&k<=f.a)||(k<FASES[0].de?FASES[0]:FASES[FASES.length-1])}
-function planDia(k,St){St=St||S;if(k>=PAES_FECHA)return{tipo:k<=addDays(PAES_FECHA,2)?"paes":"fin"};
+/* Fechas del proceso de admisión 2028 (pruebas de 2027). El DEMRE aún no publica ese calendario:
+   estas son ESTIMADAS a partir del calendario oficial del proceso 2027. Actualizar aquí cuando se publique. */
+const REF_NOTA="Fecha estimada a partir del calendario del proceso anterior. Confírmala en demre.cl cuando se publique el calendario de admisión 2028.";
+const REF=[
+ ["2027-03-19","Publicación de los temarios PAES Regular","Revisa si cambió algún tema respecto del temario que usa la app."],
+ ["2027-06-01","Se abre la inscripción a la PAES Regular","Se hace en demre.cl con tu cuenta. Inscribe M1, M2, Competencia Lectora y Ciencias con módulo de Química. Revisa si te corresponde la beca que cubre el pago."],
+ ["2027-07-15","Queda una semana para inscribirte en la PAES","Revisa que la inscripción esté completa y que tengas la tarjeta de identificación."],
+ ["2027-07-22","Cierre de la inscripción a la PAES Regular","El año anterior no hubo prórroga: después del cierre no se pudo inscribir ni cambiar pruebas."],
+ ["2027-10-01","Postulación a gratuidad y becas (FUAS)","Se hace en fuas.cl, aparte de la inscripción a la PAES. Las fechas exactas se anuncian cada año."],
+ ["2027-11-26","Revisa tu local de rendición y tu tarjeta de identificación","Se informan en el portal de inscripción del DEMRE unos días antes de la prueba."],
+ ["2027-11-29","PAES día 1: reconocimiento de salas y Matemática 2","El año anterior: reconocimiento de salas a mediodía y M2 en la tarde."],
+ ["2027-11-30","PAES día 2: Competencia Lectora y Ciencias","El año anterior: Lectora en la mañana y Ciencias en la tarde."],
+ ["2027-12-01","PAES día 3: Matemática 1","El año anterior: M1 en la mañana."],
+ ["2028-01-04","Resultados de la PAES y comienzo de la postulación","El año anterior la postulación duró solo cuatro días desde la entrega de puntajes."],
+ ["2028-01-18","Resultados de selección y comienzo de la matrícula","El año anterior la matrícula partió al día siguiente de los resultados de selección."]
+].map(a=>({id:"ref-"+a[0],fecha:a[0],nombre:a[1],nota:a[2],tipo:"fecha",ref:true}));
+function planDia(k,St){St=St||S;if(k>=PAES_FECHA)return{tipo:k<=addDays(PAES_FECHA,2)?"paes":"fin",ev:REF.find(e=>e.fecha===k)};
   const w=dow(k),dm=Number(k.slice(8)),f=faseDe(k).id;let b;
   if(w===6||FERIADOS.includes(k))b={tipo:"descanso"};
   else if(w===5)b={tipo:(f==="f5"||(f==="f4"?Math.floor((dm-1)/7)%2===0:dm<=7))?"ensayo":"repaso"};
   else b={tipo:"estudio",p:PATRON[w]};
   const o=St.cal[k];let r=b;if(o==="d"&&b.tipo!=="descanso")r={tipo:"descanso",manual:true};else if(o==="e"&&b.tipo==="descanso")r={tipo:"repaso",manual:true};
-  const ev=(St.eventos||[]).find(e=>e.fecha===k);if(ev)r=ev.tipo==="ensayo"?{tipo:"ensayo",ev}:Object.assign({},r,{ev});return r}
+  const ev=(St.eventos||[]).find(e=>e.fecha===k)||REF.find(e=>e.fecha===k);if(ev)r=ev.tipo==="ensayo"?{tipo:"ensayo",ev}:Object.assign({},r,{ev});return r}
 const libre=(k,St)=>["descanso","fin","paes"].includes(planDia(k,St).tipo);
 function sigue(St,u){if(!u)return false;let k=addDays(hoy(),-1),i=0;while(k>u&&i<20&&libre(k,St)){k=addDays(k,-1);i++}return k===u} // los descansos no cortan la racha
-function textoDia(pl){if(pl.ev)return pl.ev.tipo==="ensayo"?"Ensayo: "+pl.ev.nombre:pl.ev.nombre+" · "+textoDia(Object.assign({},pl,{ev:null}));return pl.tipo==="estudio"?pl.p.map(p=>PRUEBAS[p].n).join(" y "):pl.tipo==="ensayo"?"Ensayo con tiempo real":pl.tipo==="repaso"?"Repaso del cuaderno de errores":pl.tipo==="paes"?"PAES (fecha estimada)":pl.tipo==="fin"?"Ya rendiste la PAES":"Descanso"}
+function textoDia(pl){if(pl.ev)return pl.ev.tipo==="ensayo"?"Ensayo: "+pl.ev.nombre:["paes","fin"].includes(pl.tipo)?pl.ev.nombre:pl.ev.nombre+" · "+textoDia(Object.assign({},pl,{ev:null}));return pl.tipo==="estudio"?pl.p.map(p=>PRUEBAS[p].n).join(" y "):pl.tipo==="ensayo"?"Ensayo con tiempo real":pl.tipo==="repaso"?"Repaso del cuaderno de errores":pl.tipo==="paes"?"PAES (fecha estimada)":pl.tipo==="fin"?"Ya rendiste la PAES":"Descanso"}
 
 /* ---------- reglas del juego ---------- */
 function nivel(xp){let n=1;while(xp>=50*n*(n+1))n++;const base=n===1?0:50*(n-1)*n,tope=50*n*(n+1);return{n,nombre:NIVELES[Math.min(n,NIVELES.length)-1],pct:Math.round((xp-base)/(tope-base)*100),falta:tope-xp}}
@@ -667,7 +683,7 @@ function vCalendario(){const n=new Date(C.y,C.m+1,0).getDate(),ini=(new Date(C.y
   const ks=C.sel,ps=planDia(ks),[sy,sm,sd]=ks.split("-").map(Number),reg=S.dias[ks];
   return el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},MESES[C.m]+" "+C.y),el("button",{class:"chip","aria-label":"Mes anterior",onclick:mover(-1)},"‹"),el("button",{class:"chip",onclick:()=>{const t=new Date();C.y=t.getFullYear();C.m=t.getMonth();C.sel=hoy();render()}},"Hoy"),el("button",{class:"chip","aria-label":"Mes siguiente",onclick:mover(1)},"›")),
     el("div",{class:"cal"},["L","M","M","J","V","S","D"].map(x=>el("span",{class:"dn"},x)),celdas),
-    el("div",{class:"row note"},el("span",{class:"ley t-estudio"},"Estudio"),el("span",{class:"ley t-repaso"},"Repaso"),el("span",{class:"ley t-ensayo"},"Ensayo"),el("span",{class:"ley t-descanso"},"Descanso"),el("span",null,"✓ meta cumplida"),el("span",null,"★ ensayo o fecha que marcaste")),
+    el("div",{class:"row note"},el("span",{class:"ley t-estudio"},"Estudio"),el("span",{class:"ley t-repaso"},"Repaso"),el("span",{class:"ley t-ensayo"},"Ensayo"),el("span",{class:"ley t-descanso"},"Descanso"),el("span",null,"✓ meta cumplida"),el("span",null,"★ ensayo o fecha clave")),
     el("div",{class:"tile"},el("b",null,sd+" de "+MESES[sm-1].toLowerCase()+": "+textoDia(ps)),
       el("div",{class:"note"},ps.tipo==="descanso"?(ps.manual?"Lo marcaste tú como descanso.":"Día libre del plan. No corta tu racha."):ps.tipo==="ensayo"?"Ensayo completo con cronómetro. Anota el puntaje en Progreso.":ps.tipo==="repaso"?"Corrige los errores pendientes de tu cuaderno y refuerza tus temas débiles.":ps.tipo==="estudio"?"Meta del día: "+S.perfil.metaDia+" preguntas. Mira en Estudiar qué temas tocan.":""),
       reg&&reg.n?el("div",{class:"note"},"Ese día respondiste "+reg.n+" preguntas, "+reg.ok+" correctas."):null,
@@ -679,6 +695,7 @@ function vCalendario(){const n=new Date(C.y,C.m+1,0).getDate(),ini=(new Date(C.y
 const A={caja:null,titulo:""};
 const fechaCorta=k=>k.split("-").reverse().join("-");
 function vEventoDia(k,pl){const caja={style:"margin-top:8px;display:flex;flex-direction:column;gap:8px"};
+  if(pl.ev&&pl.ev.ref)return el("div",caja,el("b",null,"★ "+pl.ev.nombre),el("div",{class:"note"},pl.ev.nota),el("div",{class:"note"},REF_NOTA));
   if(pl.ev){const ev=pl.ev;return el("div",caja,el("div",{class:"row"},el("b",{class:"grow"},"★ "+ev.nombre),el("span",{class:"note"},ev.tipo==="ensayo"?(ev.hecho?"Resultado registrado":"Ensayo · "+(ev.p==="todas"?"todas las pruebas":PRUEBAS[ev.p].n)):"Fecha clave"),
     el("button",{class:"chip",onclick:()=>{mutar(S=>{S.eventos=S.eventos.filter(e=>e.id!==ev.id)});render()}},"Quitar")))}
   if(["paes","fin"].includes(pl.tipo))return null;
@@ -689,9 +706,9 @@ function vEventoDia(k,pl){const caja={style:"margin-top:8px;display:flex;flex-di
     el("div",{class:"row"},el("button",{class:"btn ghost",onclick:()=>{const n=nom.value.trim();if(!n){toast("Ponle un nombre");return}
       const ev={id:uid(),fecha:k,nombre:n,tipo:tipo.value,p:tipo.value==="ensayo"?pr.value:"todas",hecho:false};mutar(S=>{S.eventos.push(ev)});toast("Marcado en el calendario");render()}},"Marcar en el calendario"),
       el("span",{class:"note grow"},"Las fechas oficiales las publica el DEMRE en demre.cl; los ensayos, tu colegio o preuniversitario.")))}
-function vProximas(){const h=hoy(),lim=addDays(h,45),l=S.eventos.filter(e=>e.fecha>h&&e.fecha<=lim).sort((a,b)=>a.fecha<b.fecha?-1:1);if(!l.length)return null;
+function vProximas(){const h=hoy(),lim=addDays(h,45),l=S.eventos.concat(REF.filter(r=>!S.eventos.some(e=>e.fecha===r.fecha))).filter(e=>e.fecha>h&&e.fecha<=lim).sort((a,b)=>a.fecha<b.fecha?-1:1);if(!l.length)return null;
   const dias=k=>{const [y,m,d]=k.split("-").map(Number);return Math.round((new Date(y,m-1,d)-new Date(new Date().toDateString()))/864e5)};
-  return el("section",{class:"card"},el("h2",null,"Próximas fechas"),l.slice(0,5).map(e=>el("div",{class:"row"},el("span",{class:"grow"},(e.tipo==="ensayo"?"Ensayo: ":"")+e.nombre),el("span",{class:"note"},(dias(e.fecha)===1?"mañana":"en "+dias(e.fecha)+" días")+" · "+fechaCorta(e.fecha)))))}
+  return el("section",{class:"card"},el("h2",null,"Próximas fechas"),l.slice(0,5).map(e=>el("div",{class:"row"},el("span",{class:"grow"},(e.tipo==="ensayo"?"Ensayo: ":"")+e.nombre+(e.ref?" (fecha estimada)":"")),el("span",{class:"note"},(dias(e.fecha)===1?"mañana":"en "+dias(e.fecha)+" días")+" · "+fechaCorta(e.fecha)))))}
 function vAnalisis(){if(!A.caja)return null;return el("section",{class:"card"},el("div",{class:"row"},el("h2",{class:"grow"},"Análisis: "+A.titulo),el("button",{class:"btn ghost",onclick:()=>{A.caja=null;render()}},"Cerrar")),A.caja,el("p",{class:"note"},"El análisis queda guardado en Progreso, en la sección Ensayos."))}
 function vPendienteEnsayo(){const h=hoy(),ev=S.eventos.filter(e=>e.tipo==="ensayo"&&!e.hecho&&e.fecha<=h).sort((a,b)=>a.fecha<b.fecha?-1:1)[0];if(!ev)return null;
   const ps=ev.p==="todas"?Object.keys(PRUEBAS):[ev.p],campos={};
