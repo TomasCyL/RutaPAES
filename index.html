@@ -234,8 +234,8 @@ const PAES_FECHA="2027-11-29";
 
 /* ---------- estado y guardado ---------- */
 const LS={e:"rutapaes.estado.v1",err:"rutapaes.errores.v1",ens:"rutapaes.ensayos.v1"};
-function vacio(){return{perfil:{xp:0,racha:0,mejorRacha:0,ultimoDia:"",n:0,ok:0,seg:0,maxSeg:0,rep:0,ensayos:0,desafios:0,metaDia:10,metaPuntaje:890,logros:{}},dias:{},stats:{},checks:{},temas:{},cal:{},dudas:{},desafios:{},desSkip:"",eventos:[],ruta:null}}
-function normal(o){const b=vacio();o=o||{};return{perfil:Object.assign(b.perfil,o.perfil||{}),dias:o.dias||{},stats:o.stats||{},checks:o.checks||{},temas:o.temas||{},cal:o.cal||{},dudas:o.dudas||{},desafios:o.desafios||{},desSkip:o.desSkip||"",eventos:Array.isArray(o.eventos)?o.eventos:[],ruta:o.ruta&&Array.isArray(o.ruta.acts)?o.ruta:null}}
+function vacio(){return{perfil:{xp:0,racha:0,mejorRacha:0,ultimoDia:"",n:0,ok:0,seg:0,maxSeg:0,rep:0,ensayos:0,desafios:0,metaDia:10,metaPuntaje:890,logros:{}},dias:{},stats:{},checks:{},temas:{},cal:{},dudas:{},desafios:{},desSkip:"",eventos:[],ruta:null,lec:{}}}
+function normal(o){const b=vacio();o=o||{};return{perfil:Object.assign(b.perfil,o.perfil||{}),dias:o.dias||{},stats:o.stats||{},checks:o.checks||{},temas:o.temas||{},cal:o.cal||{},dudas:o.dudas||{},desafios:o.desafios||{},desSkip:o.desSkip||"",eventos:Array.isArray(o.eventos)?o.eventos:[],ruta:o.ruta&&Array.isArray(o.ruta.acts)?o.ruta:null,lec:o.lec||{}}}
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k===LS.e||k===LS.err||k===LS.ens)nubeSucia()}
 /* ---------- avance en la nube (versión independiente) ---------- */
@@ -264,7 +264,7 @@ function unir(a,b){const o=normal(clone(a.e)),B=normal(b.e),Z=nubeFoto?normal(nu
   ["dias","stats","temas","dudas"].forEach(mapa);
   {const ra=o.ruta,rb=B.ruta;if(rb&&(!ra||rb.gen>ra.gen)){const hechas=new Set(((ra&&ra.acts)||[]).filter(x=>x.ok).map(x=>x.id));o.ruta=clone(rb);o.ruta.acts.forEach(x=>{if(hechas.has(x.id))x.ok=true})}
    else if(ra&&rb&&ra.gen===rb.gen){const hb=new Set(rb.acts.filter(x=>x.ok).map(x=>x.id));ra.acts.forEach(x=>{if(hb.has(x.id))x.ok=true});rb.acts.forEach(x=>{if(!ra.acts.some(y=>y.id===x.id))ra.acts.push(x)});for(const p in rb.q)ra.q[p]=Math.max(ra.q[p]||0,rb.q[p]||0);if((rb.bonus||"")>(ra.bonus||""))ra.bonus=rb.bonus}}
-  o.checks=Object.assign({},B.checks,o.checks);o.cal=Object.assign({},B.cal,o.cal);
+  o.checks=Object.assign({},B.checks,o.checks);o.cal=Object.assign({},B.cal,o.cal);o.lec=Object.assign({},B.lec,o.lec);
   for(const k in B.desafios)if(!o.desafios[k]||B.desafios[k].f>o.desafios[k].f)o.desafios[k]=B.desafios[k];
   if((B.desSkip||"")>(o.desSkip||""))o.desSkip=B.desSkip;
   const porId=(x,y,fn)=>{const m=new Map();(y||[]).concat(x||[]).forEach(it=>{const p=m.get(it.id);m.set(it.id,p?fn(p,it):Object.assign({},it))});return[...m.values()]};
@@ -442,7 +442,12 @@ const COLA={M1:[],M2:[],CL:[],CI:[]};
   .forEach(([p,ejes])=>ejes.forEach(eje=>PRUEBAS[p].temas[eje].forEach(t=>COLA[p].push({p,eje,t:t[0]}))));
 const necesita=()=>Math.max(1,Math.ceil(P.qs.length*.6));
 function rutaDe(St){return St.ruta||(St.ruta={acts:[],q:{M1:0,M2:0,CL:0,CI:0},gen:"",bonus:""})}
+const clv=a=>a.p+"|"+a.eje+"|"+a.t;
+function aprobado(St,a){const t=St.temas[clv(a)];return!!t&&t.n>=5&&t.ok/t.n>=.6} // ya practicó el tema con al menos 60% de aciertos
+function hechaPorFuera(St,a){if(a.tipo==="practica")return!a.ref&&aprobado(St,a);if(a.tipo==="leccion")return aprobado(St,a)||!!(St.lec&&St.lec[clv(a)]);
+  if(a.tipo==="repaso")return(St.perfil.rep||0)-a.base>=a.n;if(a.tipo==="ensayo")return(St.perfil.ensayos||0)>a.base;return false}
 function unidad(St,R,p){const pp=p==="M2"&&(R.q.M1||0)<COLA.M1.length?"M1":p; // M2 se apoya en M1: primero se termina M1
+  while((R.q[pp]||0)<COLA[pp].length&&aprobado(St,COLA[pp][R.q[pp]]))R.q[pp]++; // se salta los temas que ya aprobó por su cuenta
   if((R.q[pp]||0)<COLA[pp].length)return COLA[pp][R.q[pp]++];
   const deb=COLA[pp].map(u=>({u,s:St.temas[u.p+"|"+u.eje+"|"+u.t]})).sort((a,b)=>(a.s&&a.s.n?a.s.ok/a.s.n:0)-(b.s&&b.s.n?b.s.ok/b.s.n:0))[0].u; // cola terminada: refuerzo del tema más débil
   return Object.assign({ref:true},deb)}
@@ -454,11 +459,14 @@ function generarRuta(St){const h=hoy(),R=rutaDe(St);if(R.gen===h)return;R.acts=R
       if(pend)pon({id:h+"|R",tipo:"repaso",n:Math.min(3,pend),base:St.perfil.rep||0});else{const u=unidad(St,{q:{M1:99,M2:99,CL:99,CI:99}},"M1");pon({id:h+"|P|"+u.p+"|"+u.t,tipo:"practica",p:u.p,eje:u.eje,t:u.t,ref:1})}}
     else if(pl.tipo==="ensayo"&&!pl.ev){const ps=(R.q.M1||0)<COLA.M1.length?["M1","CL"]:["M1","M2","CL","CI"];pon({id:h+"|E",tipo:"ensayo",p:ps[Math.floor(Number(h.slice(8))/7)%ps.length],base:St.perfil.ensayos||0})}}
   R.gen=h}
-function actualizarRuta(St){const R=rutaDe(St);R.acts.forEach(a=>{if(a.ok)return;if(a.tipo==="repaso"&&(St.perfil.rep||0)-a.base>=a.n)a.ok=true;if(a.tipo==="ensayo"&&(St.perfil.ensayos||0)>a.base)a.ok=true});
+function actualizarRuta(St){const R=rutaDe(St);R.acts.forEach(a=>{if(!a.ok&&hechaPorFuera(St,a))a.ok=true});
   if(R.acts.length&&R.acts.every(a=>a.ok)&&R.bonus!==hoy()){R.bonus=hoy();St.perfil.xp+=40}}
 function rutaAlDia(){const R=S.ruta;if(!R||R.gen!==hoy())return false;
-  if(R.acts.some(a=>!a.ok&&(a.tipo==="repaso"&&(S.perfil.rep||0)-a.base>=a.n||a.tipo==="ensayo"&&(S.perfil.ensayos||0)>a.base)))return false;
+  if(R.acts.some(a=>!a.ok&&hechaPorFuera(S,a)))return false;
   return!(R.acts.length&&R.acts.every(a=>a.ok)&&R.bonus!==hoy())}
+function adelantar(){const h=hoy(),pl=planDia(h);mutar(S=>{const R=rutaDe(S),p=pl.tipo==="estudio"?pl.p[R.acts.length%pl.p.length]:"M1",u=unidad(S,R,p);
+    const pon=a=>{if(!R.acts.some(x=>x.id===a.id)){a.de=h;a.ok=false;a.extra=1;R.acts.push(a)}};
+    if(!u.ref)pon({id:h+"|L|"+u.p+"|"+u.t,tipo:"leccion",p:u.p,eje:u.eje,t:u.t});pon({id:h+"|P|"+u.p+"|"+u.t,tipo:"practica",p:u.p,eje:u.eje,t:u.t,ref:u.ref?1:0});actualizarRuta(S)});render();scrollTo(0,0)}
 function completarAct(id){conFestejo(S=>{const a=rutaDe(S).acts.find(x=>x.id===id);if(a&&!a.ok){a.ok=true;S.perfil.xp+=a.tipo==="leccion"?10:15}actualizarRuta(S);cerrar(S)})}
 function cerrarActividad(){if(P.etapa!=="fin"||!P.act||P.actListo)return;P.actListo=true;if(P.ok>=necesita())completarAct(P.act)}
 function iniciarAct(a){
@@ -478,8 +486,9 @@ function vRuta(pl){const h=hoy(),mirando=!!window.RutaTutor&&soloMirar();
     acts.map((a,i)=>{const est=a.ok?"ok":i===sig?"now":"lock";
       return el("div",{class:"paso "+est},el("span",{class:"tick"+(a.ok?" done":"")},a.ok?"✓":""),el("div",{class:"grow"},el("b",null,titulo(a)),el("div",{class:"note"},detalle(a))),
         est==="now"&&!mirando?el("button",{class:"btn",onclick:()=>iniciarAct(a)},"Empezar"):est==="lock"?el("span",{class:"note"},"Bloqueada"):null)}),
-    acts.length&&sig>=0?el("p",{class:"note"},"Cada actividad se desbloquea al completar la anterior. Lo que no termines hoy queda primero mañana."):null,
-    acts.length&&sig<0?el("p",{class:"note"},"Ganaste 40 XP extra por completar la ruta. Si quieres seguir, practica libremente o acepta un desafío."):null)}
+    acts.length&&sig>=0?el("p",{class:"note"},"Cada actividad se desbloquea al completar la anterior. Lo que ya estudiaste o practicaste por tu cuenta se marca solo. Lo que no termines hoy queda primero mañana."):null,
+    acts.length&&sig<0?el("p",{class:"note"},"Ganaste 40 XP extra por completar la ruta de hoy. Si quieres avanzar más, sigue con la próxima materia."):null,
+    acts.length&&sig<0&&!mirando?el("div",{class:"row"},el("button",{class:"btn",onclick:adelantar},"Seguir con la siguiente materia")):null)}
 function vHoy(){const ms=misiones(S),t=sumaSemana(S),f=faseActual(),pendientes=L.errores.filter(e=>!e.resuelto).length;
   const hechas=ms.filter(m=>m.v>=m.de).length;
   const pl=planDia(hoy());const ir=p=>()=>{Object.assign(P,{etapa:"inicio",p,eje:"",tema:""});location.hash="#practicar"};
@@ -756,7 +765,7 @@ function filaTema(x,conPrueba){const es=estadoTema(x.p,x.eje,x.t);
   return el("div",{class:"tema"},el("div",{class:"grow"},el("div",{class:"row"},el("b",null,x.t),el("span",{class:"est "+es.c},es.e)),el("div",{class:"note"},(conPrueba?PRUEBAS[x.p].n+" · "+x.eje+" · ":"")+x.d),x.mot?el("div",{class:"note"},"Por qué: "+x.mot+"."):null),
     el("div",{class:"row"},sample?el("button",{class:"chip",onclick:()=>abrirLeccion(x)},"Lección"):null,
       el("button",{class:"chip",onclick:()=>{Object.assign(P,{p:x.p,eje:x.eje,tema:x.t});location.hash="#practicar";empezar()}},"Practicar")))}
-function abrirLeccion(x,act){E.lec={x,act:act||null,caja:cajaTutor([{role:"user",content:TUTOR+"\n\nHaz una mini lección de \""+x.t+"\" ("+x.d+") para la PAES de "+PRUEBAS[x.p].n+", eje "+x.eje+". Usa estos títulos, cada uno en su propia línea: La idea clave (3 o 4 líneas) / Ejemplo resuelto (un ejercicio tipo PAES, paso a paso) / Errores típicos (2 o 3) / Ahora tú (un ejercicio corto para que responda en el chat; no des la respuesta). Máximo 250 palabras."}],null,{p:x.p,eje:x.eje,tema:x.t,sinInicial:true})};if(ruta()!=="#estudiar")location.hash="#estudiar";else render();scrollTo(0,0)}
+function abrirLeccion(x,act){if(!act)mutar(S=>{S.lec[x.p+"|"+x.eje+"|"+x.t]=hoy()});E.lec={x,act:act||null,caja:cajaTutor([{role:"user",content:TUTOR+"\n\nHaz una mini lección de \""+x.t+"\" ("+x.d+") para la PAES de "+PRUEBAS[x.p].n+", eje "+x.eje+". Usa estos títulos, cada uno en su propia línea: La idea clave (3 o 4 líneas) / Ejemplo resuelto (un ejercicio tipo PAES, paso a paso) / Errores típicos (2 o 3) / Ahora tú (un ejercicio corto para que responda en el chat; no des la respuesta). Máximo 250 palabras."}],null,{p:x.p,eje:x.eje,tema:x.t,sinInicial:true})};if(ruta()!=="#estudiar")location.hash="#estudiar";else render();scrollTo(0,0)}
 /* Materias a repasar: salen de los errores por tema y de las veces que le pide ayuda al tutor */
 function recos(){return todosTemas().map(x=>{const k=x.p+"|"+x.eje+"|"+x.t,st=x.s||{n:0,ok:0},du=(S.dudas[k]||{}).n||0,fa=st.n-st.ok,debil=st.n>=2&&st.ok/st.n<.7;
   if(!debil&&du<2)return null;if(S.desafios[k]&&S.desafios[k].f>=addDays(hoy(),-7))return null;const mot=[];if(debil)mot.push("fallaste "+fa+" de "+st.n+" preguntas");if(du)mot.push((S.dudas[k]||{}).e?"te costó en un ensayo":"le pediste ayuda al tutor "+(du===1?"1 vez":du+" veces"));
