@@ -94,6 +94,10 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
 .scroll{overflow-x:auto}
 .reto{border:2px solid var(--gold)}
+.graf{margin:0;background:var(--bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.graf figcaption{font-weight:700;font-size:14px;text-align:center}
+.graf .scroll{width:100%}
+.tdatos th,.tdatos td{text-align:center;padding:6px 8px}
 .paso{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .paso.lock{opacity:.55}
 .paso.now b{color:var(--accent)}
@@ -393,7 +397,7 @@ function pintarTop(){const cu=$("#t-cuenta");if(cu){const m=window.RutaTutor&&cf
 /* ---------- tutor (IA) ---------- */
 const TUTOR="Eres el tutor de un estudiante chileno de enseñanza media que prepara la PAES y quiere entrar a Ingeniería. Escribe en español de Chile neutro, tuteando (nunca uses voseo). Sé cercano, directo y breve. No uses markdown, asteriscos, tablas ni LaTeX: solo texto plano con párrafos cortos, y la matemática con símbolos simples (x², √, a/b, ·). No lo retes: un error es información. Si el estudiante tiene razón y el error es de la pregunta, dilo con claridad.";
 function letras(q){return q.opciones.map((o,i)=>"ABCD"[i]+") "+o).join("\n")}
-function promptError(q,elegida){return TUTOR+"\n\nEl estudiante respondió mal esta pregunta de "+PRUEBAS[q.p].n+" (eje: "+q.eje+").\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+"Pregunta:\n"+q.enunciado+"\n\nOpciones:\n"+letras(q)+"\n\nMarcó: "+(elegida>=0?"ABCD"[elegida]:"ninguna, la dejó sin responder")+"\nCorrecta: "+"ABCD"[q.correcta]+"\n\nExplícale usando exactamente estos cuatro títulos, cada uno en su propia línea:\nDónde estuvo el error\n(qué razonamiento lleva a la opción que marcó y por qué no funciona)\nPaso a paso\n(la resolución correcta, numerada y corta)\nPara la próxima\n(una regla o señal concreta para no caer de nuevo)\nCompruébalo\n(una pregunta cortita, parecida, para que responda en el chat; no des su respuesta)"}
+function promptError(q,elegida){return TUTOR+"\n\nEl estudiante respondió mal esta pregunta de "+PRUEBAS[q.p].n+" (eje: "+q.eje+").\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+"Pregunta:\n"+q.enunciado+(q.grafico?"\n\nLa pregunta trae este gráfico o tabla (datos en JSON): "+JSON.stringify(q.grafico):"")+"\n\nOpciones:\n"+letras(q)+"\n\nMarcó: "+(elegida>=0?"ABCD"[elegida]:"ninguna, la dejó sin responder")+"\nCorrecta: "+"ABCD"[q.correcta]+"\n\nExplícale usando exactamente estos cuatro títulos, cada uno en su propia línea:\nDónde estuvo el error\n(qué razonamiento lleva a la opción que marcó y por qué no funciona)\nPaso a paso\n(la resolución correcta, numerada y corta)\nPara la próxima\n(una regla o señal concreta para no caer de nuevo)\nCompruébalo\n(una pregunta cortita, parecida, para que responda en el chat; no des su respuesta)"}
 function anotarDuda(c){if(!c||!c.tema)return;const k=c.p+"|"+c.eje+"|"+c.tema;mutar(S=>{const d=S.dudas[k]=S.dudas[k]||{n:0};d.n++;d.u=hoy();if(c.ens)d.e=1})}
 function camposFoto(id,texto){ // en el celular, el primer botón abre la cámara; el segundo, las fotos guardadas
   const cam=el("input",{type:"file",id:id+"-cam",accept:"image/*",capture:"environment"}),gal=el("input",{type:"file",id:id+"-gal",accept:"image/png,image/jpeg,image/webp"});
@@ -410,16 +414,67 @@ function cajaTutor(mensajes,imagenes,ctx,alFinal){ // conversación con streamin
   const form=el("form",{class:"row",onsubmit:ev=>{ev.preventDefault();const t=campo.value.trim();if(!t)return;campo.value="";if(ctx&&seg<2){seg++;anotarDuda(ctx)}caja.insertBefore(el("div",{class:"yo"},t),form);hist.push({role:"user",content:t});turno()}},el("div",{class:"grow"},campo),enviar);
   caja.append(form);turno();return caja}
 
+/* ---------- Gráficos y tablas de las preguntas (dibujados desde datos) ---------- */
+const NSVG="http://www.w3.org/2000/svg",GCOL=["var(--accent)","var(--hot)","var(--ok)","var(--gold)","var(--muted)","var(--bad)"];
+function SV(t,a,txt){const e=document.createElementNS(NSVG,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e}
+const esNum=v=>typeof v==="number"&&isFinite(v);
+function limpiaGrafico(g){if(!g||typeof g!=="object"||!["tabla","barras","lineas","circular","funcion","cajon"].includes(g.tipo))return null;try{const t=JSON.stringify(g);return t.length>6000?null:JSON.parse(t)}catch(e){return null}}
+function pasos(lo,hi,n){if(hi<=lo)hi=lo+1;const bruto=(hi-lo)/(n||5),p=Math.pow(10,Math.floor(Math.log10(bruto))),f=bruto/p,paso=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;
+  const a=Math.floor(lo/paso)*paso,b=Math.ceil(hi/paso)*paso,out=[];for(let v=a;v<=b+paso/2;v+=paso)out.push(Math.round(v*1e6)/1e6);return out}
+const fnum=v=>Number(v).toLocaleString("es-CL",{maximumFractionDigits:2});
+function dibujar(g){try{g=limpiaGrafico(g);if(!g)return null;const caja=el("figure",{class:"graf"});if(g.titulo)caja.append(el("figcaption",null,String(g.titulo)));
+  if(g.tipo==="tabla"){if(!Array.isArray(g.columnas)||!Array.isArray(g.filas))return null;
+    caja.append(el("div",{class:"scroll"},el("table",{class:"tdatos"},el("thead",null,el("tr",null,g.columnas.map(c=>el("th",null,String(c))))),el("tbody",null,g.filas.map(f=>el("tr",null,(Array.isArray(f)?f:[f]).map(c=>el("td",null,esNum(c)?fnum(c):String(c)))))))));return caja}
+  const W=640,H=320,m={l:54,r:16,t:14,b:g.ejeX?52:38},svg=SV("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":g.titulo?String(g.titulo):"Gráfico de la pregunta",style:"width:100%;height:auto;max-width:640px"});
+  const texto=(x,y,t,o)=>svg.append(SV("text",Object.assign({x,y,"font-size":12,fill:"var(--muted)","text-anchor":"middle"},o||{}),t));
+  const leyenda=noms=>{if(noms.length<2)return;const l=el("div",{class:"row note"});noms.forEach((n,i)=>l.append(el("span",null,el("i",{style:"display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:"+GCOL[i%GCOL.length]}),String(n))));caja.append(l)};
+  if(g.tipo==="circular"){const vals=(g.valores||[]).map(Number),et=g.etiquetas||[],tot=vals.reduce((a,b)=>a+b,0);if(!vals.length||!(tot>0)||vals.some(v=>!(v>=0)))return null;
+    const cx=160,cy=150,r=120;let a0=-Math.PI/2;svg.setAttribute("viewBox","0 0 "+W+" 300");
+    vals.forEach((v,i)=>{const a1=a0+v/tot*2*Math.PI,gr=a1-a0>Math.PI?1:0,p=(a,rr)=>(cx+rr*Math.cos(a)).toFixed(1)+" "+(cy+rr*Math.sin(a)).toFixed(1);
+      svg.append(vals.length===1?SV("circle",{cx,cy,r,fill:GCOL[0]}):SV("path",{d:"M"+cx+" "+cy+" L"+p(a0,r)+" A"+r+" "+r+" 0 "+gr+" 1 "+p(a1,r)+" Z",fill:GCOL[i%GCOL.length],stroke:"var(--card)","stroke-width":2}));
+      const ly=40+i*26;svg.append(SV("rect",{x:330,y:ly-11,width:14,height:14,rx:3,fill:GCOL[i%GCOL.length]}));
+      texto(352,ly+1,String(et[i]==null?"":et[i])+(g.mostrar==="porcentaje"?": "+fnum(v/tot*100)+"%":g.mostrar==="valor"?": "+fnum(v):""),{"text-anchor":"start","font-size":13,fill:"var(--ink)"});a0=a1});
+    caja.append(svg);return caja}
+  const X0=m.l,X1=W-m.r,Y0=H-m.b,Y1=m.t;
+  const ejes=(ys,Y)=>{ys.forEach(v=>{svg.append(SV("line",{x1:X0,x2:X1,y1:Y(v),y2:Y(v),stroke:"var(--line)"}));texto(X0-8,Y(v)+4,fnum(v),{"text-anchor":"end"})});
+    if(g.ejeX)texto((X0+X1)/2,H-8,String(g.ejeX),{"font-weight":700});if(g.ejeY){const t=SV("text",{x:14,y:(Y0+Y1)/2,"font-size":12,"font-weight":700,fill:"var(--muted)","text-anchor":"middle",transform:"rotate(-90 14 "+(Y0+Y1)/2+")"},String(g.ejeY));svg.append(t)}};
+  if(g.tipo==="barras"||g.tipo==="lineas"){const et=(g.etiquetas||[]).map(String),ser=(g.series||[]).filter(x=>x&&Array.isArray(x.valores)&&x.valores.length===et.length&&x.valores.every(esNum));if(!et.length||!ser.length)return null;
+    const todos=ser.flatMap(x=>x.valores),mx=Math.max(...todos),mn=Math.min(...todos),ys=pasos(g.tipo==="barras"||mn>=0&&mn<mx*.5?Math.min(0,mn):mn,mx),ymin=ys[0],ymax=ys[ys.length-1];
+    const Y=v=>Y0-(v-ymin)/(ymax-ymin)*(Y0-Y1),ancho=(X1-X0)/et.length,cero=Math.min(Math.max(0,ymin),ymax);ejes(ys,Y);
+    et.forEach((e,i)=>texto(X0+ancho*(i+.5),Y0+16,e.length>12?e.slice(0,11)+"…":e));
+    if(g.tipo==="barras"){const bw=Math.min(46,ancho*.72/ser.length);ser.forEach((x,k)=>x.valores.forEach((v,i)=>{const cxx=X0+ancho*(i+.5)+(k-(ser.length-1)/2)*bw;svg.append(SV("rect",{x:cxx-bw/2+1,y:Math.min(Y(v),Y(cero)),width:bw-2,height:Math.abs(Y(v)-Y(cero)),rx:3,fill:GCOL[k%GCOL.length]}))}))}
+    else ser.forEach((x,k)=>{svg.append(SV("polyline",{points:x.valores.map((v,i)=>(X0+ancho*(i+.5))+","+Y(v)).join(" "),fill:"none",stroke:GCOL[k%GCOL.length],"stroke-width":2.5}));x.valores.forEach((v,i)=>svg.append(SV("circle",{cx:X0+ancho*(i+.5),cy:Y(v),r:4,fill:GCOL[k%GCOL.length]})))});
+    svg.append(SV("line",{x1:X0,x2:X1,y1:Y(cero),y2:Y(cero),stroke:"var(--muted)"}));caja.append(svg);leyenda(ser.map(x=>x.nombre||""));return caja}
+  if(g.tipo==="funcion"){const cur=(g.curvas||[]).map(c=>({nombre:c.nombre||"",puntos:(c.puntos||[]).filter(p=>Array.isArray(p)&&esNum(p[0])&&esNum(p[1]))})).filter(c=>c.puntos.length>=2);if(!cur.length)return null;
+    const xs=cur.flatMap(c=>c.puntos.map(p=>p[0])),yv=cur.flatMap(c=>c.puntos.map(p=>p[1])),tx=pasos(Math.min(0,...xs),Math.max(0,...xs),8),ty=pasos(Math.min(0,...yv),Math.max(0,...yv),6);
+    const xa=tx[0],xb=tx[tx.length-1],ya=ty[0],yb=ty[ty.length-1],X=v=>X0+(v-xa)/(xb-xa)*(X1-X0),Y=v=>Y0-(v-ya)/(yb-ya)*(Y0-Y1);
+    tx.forEach(v=>{svg.append(SV("line",{x1:X(v),x2:X(v),y1:Y0,y2:Y1,stroke:"var(--line)"}));texto(X(v),Y0+16,fnum(v))});ejes(ty,Y);
+    svg.append(SV("line",{x1:X0,x2:X1,y1:Y(0),y2:Y(0),stroke:"var(--ink)","stroke-width":1.5}),SV("line",{x1:X(0),x2:X(0),y1:Y0,y2:Y1,stroke:"var(--ink)","stroke-width":1.5}));
+    cur.forEach((c,k)=>{const pts=c.puntos.slice().sort((a,b)=>a[0]-b[0]);svg.append(SV("polyline",{points:pts.map(p=>X(p[0])+","+Y(p[1])).join(" "),fill:"none",stroke:GCOL[k%GCOL.length],"stroke-width":2.5,"stroke-linejoin":"round"}));
+      if(pts.length<=6)pts.forEach(p=>svg.append(SV("circle",{cx:X(p[0]),cy:Y(p[1]),r:4,fill:GCOL[k%GCOL.length]})))});
+    caja.append(svg);leyenda(cur.map(c=>c.nombre));return caja}
+  if(g.tipo==="cajon"){const gs=(g.grupos||[]).filter(x=>x&&["min","q1","mediana","q3","max"].every(k=>esNum(x[k])));if(!gs.length)return null;
+    const tx=pasos(Math.min(...gs.map(x=>x.min)),Math.max(...gs.map(x=>x.max)),8),xa=tx[0],xb=tx[tx.length-1],X=v=>X0+30+(v-xa)/(xb-xa)*(X1-X0-40),alto=Math.min(70,(Y0-Y1)/gs.length);
+    svg.setAttribute("viewBox","0 0 "+W+" "+(m.t+alto*gs.length+m.b));const base=m.t+alto*gs.length;
+    tx.forEach(v=>{svg.append(SV("line",{x1:X(v),x2:X(v),y1:m.t,y2:base,stroke:"var(--line)"}));texto(X(v),base+16,fnum(v))});if(g.ejeX)texto((X0+X1)/2,base+38,String(g.ejeX),{"font-weight":700});
+    gs.forEach((x,i)=>{const cy=m.t+alto*(i+.5),h=alto*.5,c=GCOL[i%GCOL.length];
+      svg.append(SV("line",{x1:X(x.min),x2:X(x.max),y1:cy,y2:cy,stroke:c,"stroke-width":2}),SV("line",{x1:X(x.min),x2:X(x.min),y1:cy-h/3,y2:cy+h/3,stroke:c,"stroke-width":2}),SV("line",{x1:X(x.max),x2:X(x.max),y1:cy-h/3,y2:cy+h/3,stroke:c,"stroke-width":2}),
+        SV("rect",{x:X(x.q1),y:cy-h/2,width:Math.max(1,X(x.q3)-X(x.q1)),height:h,fill:"var(--card)",stroke:c,"stroke-width":2.5}),SV("line",{x1:X(x.mediana),x2:X(x.mediana),y1:cy-h/2,y2:cy+h/2,stroke:c,"stroke-width":3}));
+      if(gs.length>1||x.nombre)texto(8,cy+4,String(x.nombre||"").slice(0,9),{"text-anchor":"start","font-size":11})});
+    caja.append(svg);return caja}
+  return null}catch(e){return null}}
+const TEMAS_GRAF=["Tablas y gráficos","Medidas de posición","Medidas de dispersión","Función lineal y afín","Función cuadrática","Proporcionalidad","Funciones potencia, exponencial y logarítmica","Funciones trigonométricas","Modelos probabilísticos","Mecánica","Organismo y ambiente","Soluciones"];
+
 /* ---------- generación de preguntas ---------- */
 function dificultad(p,eje){const s=S.stats[p+"|"+eje];if(!s||s.n<5)return"media";const r=s.ok/s.n;return r<.5?"básica a media, reforzando el concepto":r>.8?"alta, como las preguntas más difíciles de la PAES":"media"}
 function validar(q,p,eje,tema){if(!q||typeof q.enunciado!=="string"||!Array.isArray(q.opciones)||q.opciones.length!==4)return null;const c=Number(q.correcta);if(!(c>=0&&c<=3))return null;
   const lista=PRUEBAS[p].temas[eje].map(t=>t[0]);
-  return{p,eje,tema:tema||(lista.includes(q.tema)?q.tema:""),texto:typeof q.texto==="string"&&q.texto.trim()?q.texto:"",enunciado:q.enunciado,opciones:q.opciones.map(String),correcta:c,explicacion:String(q.explicacion||""),porque:Array.isArray(q.porque)?q.porque.map(String):[]}}
+  return{p,eje,tema:tema||(lista.includes(q.tema)?q.tema:""),texto:typeof q.texto==="string"&&q.texto.trim()?q.texto:"",grafico:limpiaGrafico(q.grafico),enunciado:q.enunciado,opciones:q.opciones.map(String),correcta:c,explicacion:String(q.explicacion||""),porque:Array.isArray(q.porque)?q.porque.map(String):[]}}
 async function generar(p,eje,n,parecidaA,tema){const tl=PRUEBAS[p].temas[eje];const td=tema&&tl.find(t=>t[0]===tema);
   const pr="Eres un constructor experto de preguntas para la PAES de Chile. Genera "+n+" pregunta"+(n>1?"s inéditas y distintas entre sí":" inédita")+" de selección múltiple.\nPrueba: "+PRUEBAS[p].n+". Eje: "+eje+".\nMarco: "+PRUEBAS[p].guia+"\n"+(td?"Tema: "+td[0]+" ("+td[1]+"). Todas las preguntas deben ser de este tema.":"Temas del eje según el temario DEMRE: "+tl.map(t=>t[0]+" ("+t[1]+")").join("; ")+". Reparte las preguntas entre estos temas, sin salirte de ellos, y en el campo tema escribe el nombre exacto del tema, tal como aparece antes del paréntesis.")+"\nDificultad: "+(P.desafio&&P.etapa==="cargando"?"progresiva, de media a alta, para demostrar dominio del tema":dificultad(p,eje))+"."+
   (parecidaA?"\nDebe evaluar la misma habilidad y el mismo tipo de error que esta pregunta, con otros datos o contexto:\n"+parecidaA.enunciado:"")+
-  "\nEstilo: imita la redacción, el formato y el nivel de las pruebas oficiales PAES que publica el DEMRE, sin copiar preguntas existentes.\nReglas: contexto chileno y cotidiano cuando sirva; exactamente 4 opciones y una sola correcta; cada distractor debe nacer de un error típico de estudiantes; resuelve cada pregunta paso a paso antes de escribirla y comprueba que la opción correcta sea exacta y que ninguna otra pueda defenderse; varía la posición de la correcta; números en formato chileno (coma decimal); texto plano, sin markdown ni LaTeX, usando símbolos simples (x², √, a/b, ·)."+
-  "\nResponde SOLO con JSON válido de esta forma: {\"preguntas\":[{\"tema\":\"nombre del tema\",\"texto\":\"texto base solo si la pregunta lo necesita, si no cadena vacía\",\"enunciado\":\"...\",\"opciones\":[\"...\",\"...\",\"...\",\"...\"],\"correcta\":0,\"explicacion\":\"resolución breve paso a paso\",\"porque\":[\"qué error lleva a esta opción (o Correcta.)\",\"...\",\"...\",\"...\"]}]}";
+  "\nEstilo: imita la redacción, el formato y el nivel de las pruebas oficiales PAES que publica el DEMRE, sin copiar preguntas existentes.\nGráficos y tablas: cuando la pregunta consista en leer o interpretar un gráfico, una tabla o la gráfica de una función, entrega los datos en el campo grafico y NO los describas con palabras en el enunciado (el enunciado solo dice, por ejemplo, \"según el gráfico\"). Formatos válidos: {\"tipo\":\"tabla\",\"titulo\":\"\",\"columnas\":[],\"filas\":[[]]} | {\"tipo\":\"barras\" o \"lineas\",\"titulo\":\"\",\"ejeX\":\"\",\"ejeY\":\"\",\"etiquetas\":[],\"series\":[{\"nombre\":\"\",\"valores\":[]}]} | {\"tipo\":\"circular\",\"titulo\":\"\",\"etiquetas\":[],\"valores\":[],\"mostrar\":\"porcentaje\", \"valor\" o \"nada\"} | {\"tipo\":\"funcion\",\"titulo\":\"\",\"ejeX\":\"x\",\"ejeY\":\"y\",\"curvas\":[{\"nombre\":\"\",\"puntos\":[[0,0]]}]} (rectas con 2 puntos; curvas con 9 o más puntos para que se vean suaves) | {\"tipo\":\"cajon\",\"titulo\":\"\",\"ejeX\":\"\",\"grupos\":[{\"nombre\":\"\",\"min\":0,\"q1\":0,\"mediana\":0,\"q3\":0,\"max\":0}]}. Los valores numéricos van como números JSON (punto decimal). Si la pregunta no necesita gráfico, grafico es null."+(n>1&&tl.some(t=>TEMAS_GRAF.includes(t[0]))&&(!td||TEMAS_GRAF.includes(td[0]))?" En este eje es habitual: al menos "+Math.ceil(n*(td?.6:.4))+" de las "+n+" preguntas deben traer gráfico o tabla.":"")+"\nReglas: contexto chileno y cotidiano cuando sirva; exactamente 4 opciones y una sola correcta; cada distractor debe nacer de un error típico de estudiantes; resuelve cada pregunta paso a paso antes de escribirla y comprueba que la opción correcta sea exacta y que ninguna otra pueda defenderse; varía la posición de la correcta; números en formato chileno (coma decimal); texto plano, sin markdown ni LaTeX, usando símbolos simples (x², √, a/b, ·)."+
+  "\nResponde SOLO con JSON válido de esta forma: {\"preguntas\":[{\"tema\":\"nombre del tema\",\"texto\":\"texto base solo si la pregunta lo necesita, si no cadena vacía\",\"grafico\":null,\"enunciado\":\"...\",\"opciones\":[\"...\",\"...\",\"...\",\"...\"],\"correcta\":0,\"explicacion\":\"resolución breve paso a paso\",\"porque\":[\"qué error lleva a esta opción (o Correcta.)\",\"...\",\"...\",\"...\"]}]}";
   let v=await sample.json(pr,{modelTier:"default",cache:false});
   if(typeof v==="string"){const m=v.match(/\{[\s\S]*\}/);v=JSON.parse(m?m[0]:v)}
   const arr=(v&&v.preguntas||[]).map(q=>validar(q,p,eje,tema)).filter(Boolean);if(!arr.length)throw new Error("sin preguntas");return arr}
@@ -538,7 +593,7 @@ function vPregunta(){const q=P.qs[P.i],resp=P.elegida!==null,okIdx=P.orden.index
   const out=[el("section",{class:"card"},
     el("div",{class:"row"},el("span",{class:"note grow"},(P.repaso?"Repaso · ":P.act?"Ruta de hoy · ":P.desafio?"Desafío especial · ":"")+PRUEBAS[q.p].n+" · "+(q.tema||q.eje)+(P.deSemilla?" · pregunta de muestra":"")),el("span",{class:"note"},(P.i+1)+" de "+P.qs.length)),
     barra(P.i+(resp?1:0),P.qs.length),
-    q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),el("div",{class:"ops"},ops))];
+    q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),dibujar(q.grafico),el("div",{class:"ops"},ops))];
   if(resp){const bien=P.elegida===okIdx,orig=P.orden[P.elegida];
     const mostrada=Object.assign({},q,{opciones:P.orden.map(o=>q.opciones[o]),correcta:okIdx});
     const zona=el("div",{class:"chat"});
@@ -620,7 +675,7 @@ function vEnsayo(){
       X.conf?null:el("button",{class:"btn ghost",onclick:()=>{X.conf=true;render()}},"Entregar")),
       X.cargando?el("span",{class:"note",id:"xcarga"},"Cargando preguntas: "+X.qs.length+" de "+X.n):null,
       X.conf?el("div",{class:"row"},el("span",{class:"grow"},sin?"Te quedan "+sin+" sin responder. ¿Entregar igual?":"¿Entregar el ensayo?"),el("button",{class:"btn",onclick:entregar},"Sí, entregar"),el("button",{class:"btn ghost",onclick:()=>{X.conf=false;render()}},"Seguir")):null),
-    q?el("section",{class:"card"},q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),
+    q?el("section",{class:"card"},q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),dibujar(q.grafico),
       el("div",{class:"ops"},q.opciones.map((o,k)=>el("button",{class:"op"+(X.resp[X.i]===k?" sel":""),"aria-pressed":String(X.resp[X.i]===k),onclick:()=>{X.resp[X.i]=X.resp[X.i]===k?-1:k;guardaX();render()}},el("b",null,"ABCD"[k]),el("span",null,o)))),
       el("div",{class:"row"},el("button",{class:"btn ghost",disabled:X.i===0,onclick:ir(X.i-1)},"Anterior"),el("button",{class:"chip","aria-pressed":String(!!X.marcas[X.i]),onclick:()=>{if(X.marcas[X.i])delete X.marcas[X.i];else X.marcas[X.i]=1;guardaX();render()}},"Marcar para revisar"),el("span",{class:"grow"}),
         X.i+1<tope?el("button",{class:"btn",onclick:ir(X.i+1)},"Siguiente"):el("button",{class:"btn",onclick:()=>{X.conf=true;render();scrollTo(0,0)}},"Terminar"))):
@@ -636,7 +691,7 @@ function vResultado(){const pct=Math.round(X.buenas/X.total*100),m=Math.round(X.
     el("p",{class:"note"},"Este ensayo no entrega puntaje PAES: la escala oficial sale de la tabla del DEMRE para cada prueba. Quedó guardado en Progreso, y los errores, en tu cuaderno."),
     el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{X=null;render();scrollTo(0,0)}},"Cerrar ensayo"),el("button",{class:"btn ghost",onclick:()=>{X=null;location.hash="#estudiar"}},"Ver qué reforzar"))),
    malas.length?el("section",{class:"card"},el("h2",null,"Revisa tus errores"),malas.map(x=>{const r=X.resp[x.i],zona=el("div",{class:"chat"});
-     return el("details",{class:"rev"},el("summary",null,"Pregunta "+(x.i+1)+" · "+(x.q.tema||x.q.eje)),x.q.texto?el("div",{class:"texto"},x.q.texto):null,el("div",{class:"enun"},x.q.enunciado),
+     return el("details",{class:"rev"},el("summary",null,"Pregunta "+(x.i+1)+" · "+(x.q.tema||x.q.eje)),x.q.texto?el("div",{class:"texto"},x.q.texto):null,el("div",{class:"enun"},x.q.enunciado),dibujar(x.q.grafico),
        el("div",{class:"ops"},x.q.opciones.map((o,k)=>el("div",{class:"op"+(k===x.q.correcta?" ok":k===r?" bad":"")},el("b",null,"ABCD"[k]),el("span",null,o)))),
        el("div",{class:"fb bad"},el("div",null,r<0?"La dejaste sin responder.":x.q.porque[r]&&!/^correcta/i.test(x.q.porque[r])?"Tu opción ("+"ABCD"[r]+"): "+x.q.porque[r]:"Marcaste "+"ABCD"[r]+"."),x.q.explicacion?el("div",null,el("b",null,"Resolución: "),x.q.explicacion):null),
        sample?el("div",{class:"row"},el("button",{class:"btn ghost",onclick:ev=>{ev.target.remove();zona.append(cajaTutor([{role:"user",content:promptError(x.q,r)}],null,x.q))}},"Explícamelo paso a paso")):null,zona)})):null]}
