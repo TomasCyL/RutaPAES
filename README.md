@@ -10,6 +10,8 @@ Se publica gratis con GitHub Pages y se instala en el teléfono como una app. El
 | --- | --- |
 | `index.html` | La app completa |
 | `tutor.js` | Conecta la app con tu Worker |
+| `oficiales.js` | Ensayos oficiales del DEMRE: enlace a cada prueba, clave oficial y tabla de puntaje (las preguntas no se copian: se abren en demre.cl) |
+| `tests/oficiales.test.js` | Revisa las claves y tablas cargadas (`node tests/oficiales.test.js`) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Permiten instalarla y abrirla sin conexión |
 | `worker/worker.js` | El intermediario: guarda la clave de la API y el avance en la nube |
 

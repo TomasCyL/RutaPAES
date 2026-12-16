@@ -106,6 +106,7 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
 .pega{position:sticky;top:0;z-index:4}
 .rev{border-top:1px solid var(--line);padding:10px 0}.rev summary{font-weight:700;cursor:pointer}.rev[open]{display:flex;flex-direction:column;gap:10px}
 div.op{cursor:default}
+.hoja{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 18px;margin:12px 0}.hfila{display:flex;align-items:center;gap:6px;padding:3px 0}.hn{min-width:30px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}.hop{flex:1;min-height:40px;border:2px solid var(--line);background:var(--card);border-radius:10px;font-weight:700;cursor:pointer}.hop[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:#fff}.num.res{cursor:default;display:flex;flex-direction:column;align-items:center;padding:4px 0}.num.res small{font-weight:600;font-size:11px}.num.res.ok{background:var(--ok-soft)}.num.res.bad{background:var(--bad-soft)}.num.res.nc{opacity:.45}
 .nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}
 .num{border:2px solid var(--line);background:var(--card);border-radius:10px;padding:7px 0;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
 .num[aria-pressed="true"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
@@ -152,6 +153,7 @@ div.op{cursor:default}
 <canvas id="confeti"></canvas>
 
 <script src="tutor.js"></script>
+<script src="oficiales.js"></script>
 <script>
 "use strict";
 /* ---------- utilidades ---------- */
@@ -582,7 +584,7 @@ function vPracticar(){
       ejes.map(e=>{const s=S.stats[P.p+"|"+e];return el("button",{class:"chip","aria-pressed":String(P.eje===e),onclick:()=>{P.eje=e;P.tema="";render()}},e+(s&&s.n?" · "+Math.round(s.ok/s.n*100)+"%":""))})),
     P.tema?el("div",{class:"row"},el("span",{class:"grow"},"Tema: "+P.tema),el("button",{class:"chip",onclick:()=>{P.tema="";render()}},"Quitar tema")):null,
     el("p",{class:"note"},sample?"Cada ronda trae 5 preguntas nuevas, hechas a tu nivel en ese eje. Si fallas, el tutor te explica por qué.":"El tutor aún no está conectado, así que la ronda usa preguntas de muestra. Conéctalo en Progreso, en la sección Ajustes."),
-    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>empezar()},"Empezar ronda de 5"))),vSimulado(),vOficial()]}
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>empezar()},"Empezar ronda de 5"))),vSimulado(),vOficiales()]}
 async function empezar(des,act){P.desafio=des?{k:des.k,t:des.t}:null;P.act=act||null;P.actListo=false;const eje=P.eje||ejeDebil(P.p);P.etapa="cargando";P.ejeRonda=eje;const ejeSel=P.eje;P.eje=eje;render();P.eje=ejeSel;
   let qs=null;P.deSemilla=false;if(sample){try{qs=await generar(P.p,eje,5,null,P.eje?P.tema:"")}catch(e){toast(e&&e.code==="rate_limited"?"Mucha demanda: usando preguntas de muestra":"No pude generar preguntas: usando las de muestra")}}
   if(!qs){qs=deSemilla(P.p,eje,5);P.deSemilla=true}
@@ -619,11 +621,7 @@ const reloj=ms=>{const t=Math.round(ms/1000);return Math.floor(t/3600)+":"+pad(M
 setInterval(()=>{if(Z.fin&&Date.now()>=Z.fin){Z.fin=0;Z.resto=1;toast("Se acabó el tiempo del ensayo");if(ruta()==="#practicar"&&P.etapa==="inicio")render()}const e=$("#crono");if(e)e.textContent=reloj(restoMs());if(X&&X.etapa==="curso"){if(Date.now()>=X.fin){toast("Se acabó el tiempo del ensayo");entregar()}else{const x=$("#xcrono");if(x)x.textContent=reloj(X.fin-Date.now())}}},1000);
 function vOficial(){const [N,min]=DUR[Z.p],malas=Object.keys(Z.malas).length;
   const pu=el("input",{type:"number",id:"of-puntaje",min:"100",max:"1000",placeholder:"Opcional"});
-  return el("section",{class:"card"},el("h2",null,"Ensayo oficial en PDF"),
-    el("p",{class:"note"},"El DEMRE publica las pruebas oficiales ya rendidas y los modelos de prueba, con sus claves. Son la mejor forma de conocer el estilo real de las preguntas. Descarga el PDF, ríndelo con este cronómetro y corrige aquí."),
-    el("div",{class:"row"},el("a",{class:"btn ghost",href:"https://demre.cl/paes",target:"_blank",rel:"noopener"},"Abrir demre.cl/paes"),el("span",{class:"note grow"},"Busca Pruebas oficiales y Modelos de prueba, en Publicaciones.")),
-    el("div",{class:"row",role:"group","aria-label":"Prueba del ensayo"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(Z.p===p),disabled:!!Z.fin,onclick:()=>{Z.p=p;Z.resto=0;Z.malas={};render()}},PRUEBAS[p].n))),
-    el("div",{class:"row"},el("div",{class:"big",id:"crono"},reloj(restoMs())),el("span",{class:"note grow"},N+" preguntas · "+Math.floor(min/60)+" h "+(min%60)+" min"),
+  return el("div",null,el("div",{class:"row"},el("div",{class:"big",id:"crono"},reloj(restoMs())),el("span",{class:"note grow"},N+" preguntas · "+Math.floor(min/60)+" h "+(min%60)+" min"),
       el("button",{class:"btn",onclick:()=>{if(Z.fin){Z.resto=Math.max(1,Z.fin-Date.now());Z.fin=0}else{Z.fin=Date.now()+(Z.resto>1?Z.resto:min*60000)}render()}},Z.fin?"Pausar":Z.resto>1?"Seguir":"Iniciar"),
       el("button",{class:"btn ghost",onclick:()=>{Z.fin=0;Z.resto=0;render()}},"Reiniciar")),
     el("h3",null,"Corrección"),el("p",{class:"note"},"Con la clave oficial en mano, toca los números de las preguntas que fallaste u omitiste."),
@@ -635,6 +633,54 @@ function vOficial(){const [N,min]=DUR[Z.p],malas=Object.keys(Z.malas).length;
       listaAdd("ensayos",LS.ens,{id:uid(),ts:Date.now(),fecha:hoy(),p:Z.p,puntaje:pu.value?v:null,buenas:N-m.length,total:N,malas:m,local:!dbListo||undefined});
       conFestejo(S=>{S.perfil.ensayos=(S.perfil.ensayos||0)+1;S.perfil.xp+=40;cerrar(S)});Z.malas={};Z.fin=0;Z.resto=0;toast("Ensayo guardado. Lleva tus errores al Tutor");render()}},"Guardar ensayo (+40 XP)")),
     el("p",{class:"note"},"Después abre el Tutor y sube una foto de cada pregunta que fallaste para que te explique el error. Los ensayos guardados quedan en Progreso."))}
+/* ---------- Ensayos oficiales del DEMRE: biblioteca, hoja de respuestas y corrección con la clave oficial ---------- */
+const OF=window.RutaOficiales,LSO="rutapaes.oficial.v1";
+let O=lsGet(LSO,null);if(O&&!OF.OFICIALES.some(o=>o.id===O.id))O=null;if(O){O.conf=false;O.salir=false}
+const oGuardar=()=>{try{if(O)localStorage.setItem(LSO,JSON.stringify(O));else localStorage.removeItem(LSO)}catch(e){}};
+const oDe=()=>OF.OFICIALES.find(o=>o.id===O.id);
+const oResto=()=>O.fin?Math.max(0,O.fin-Date.now()):O.resto;
+const oHecho=id=>L.ensayos.filter(e=>e.oficial===id).sort((a,b)=>b.ts-a.ts)[0];
+setInterval(()=>{if(!O||O.etapa!=="curso"||!O.fin)return;if(Date.now()>=O.fin){O.resto=0;O.fin=0;O.agotado=true;oGuardar();toast("Se acabó el tiempo oficial. Entrega cuando termines de marcar.");if(ruta()==="#practicar")render()}else{const e=$("#ocrono");if(e)e.textContent=reloj(oResto())}},1000);
+function oEmpezar(of){O={id:of.id,etapa:"curso",resp:{},fin:0,resto:DUR[of.p][1]*60000,tags:{}};oGuardar();render();const c=$("#oficial");if(c)c.scrollIntoView()}
+function oEntregar(){const of=oDe(),r=OF.corregir(of,O.resp),ens={id:uid(),ts:Date.now(),fecha:hoy(),p:of.p,nombre:"Oficial "+of.nombre,oficial:of.id,puntaje:r.puntaje,buenas:r.buenas,total:r.total,malas:r.malas,omitidas:r.omitidas,local:!dbListo||undefined};
+  listaAdd("ensayos",LS.ens,ens);O.etapa="res";O.fin=0;O.ens=ens.id;O.conf=false;oGuardar();
+  conFestejo(S=>{S.perfil.ensayos=(S.perfil.ensayos||0)+1;S.perfil.xp+=40;cerrar(S)});render();const c=$("#oficial");if(c)c.scrollIntoView()}
+/* El estudiante dice de qué eje era cada pregunta fallada: eso alimenta "qué reforzar". */
+function oClasificar(n,eje){const of=oDe(),ant=O.tags[n];if(ant===eje)return;
+  mutar(S=>{if(ant){const a=S.stats[of.p+"|"+ant];if(a&&a.n>0)a.n--}const k=of.p+"|"+eje;S.stats[k]=S.stats[k]||{n:0,ok:0};S.stats[k].n++});
+  O.tags[n]=eje;oGuardar();listaUpd("ensayos",LS.ens,O.ens,{ejes:Object.assign({},O.tags)});render()}
+function vOficiales(){
+  if(O&&O.etapa==="curso")return vOficialCurso();
+  if(O&&O.etapa==="res")return vOficialRes();
+  const lista=OF.OFICIALES.filter(o=>o.p===Z.p);
+  return el("section",{class:"card",id:"oficial"},el("h2",null,"Ensayos oficiales del DEMRE"),
+    el("p",{class:"note"},"Pruebas PAES reales ya rendidas. La prueba se abre en el sitio del DEMRE; aquí marcas tus respuestas con el tiempo oficial y la app corrige con la clave oficial y calcula tu puntaje PAES."),
+    el("div",{class:"row",role:"group","aria-label":"Prueba del ensayo oficial"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(Z.p===p),onclick:()=>{Z.p=p;Z.resto=0;Z.malas={};render()}},PRUEBAS[p].n))),
+    lista.map(of=>{const h=oHecho(of.id),[N,min]=DUR[of.p];return el("div",{class:"row"},
+      el("div",{class:"grow"},el("b",null,"PAES "+of.nombre),el("div",{class:"note"},of.k.length+" preguntas · "+Math.floor(min/60)+" h "+(min%60)+" min · admisión "+of.adm+(h?" · último: "+nf(h.puntaje)+" puntos ("+h.buenas+"/"+h.total+")":""))),
+      el("button",{class:h?"btn ghost":"btn",onclick:()=>oEmpezar(of)},h?"Rendir de nuevo":"Rendir"))}),
+    el("details",{class:"rev"},el("summary",null,"Más material oficial (corrección manual)"),
+      el("p",{class:"note"},"De estas el DEMRE publicó solo una selección de preguntas, o su clave no está cargada en la app. Ábrelas, ríndelas con el cronómetro de abajo y marca a mano las que fallaste."),
+      el("ul",null,OF.OTROS.map(([t,u])=>el("li",null,el("a",{href:u,target:"_blank",rel:"noopener"},t)))),vOficial()))}
+function vOficialCurso(){const of=oDe(),ls=OF.letras(of),N=of.k.length,hechas=()=>Object.keys(O.resp).length;
+  const fila=n=>el("div",{class:"hfila"},el("span",{class:"hn"},n),[...ls].map(l=>el("button",{class:"hop","aria-pressed":String(O.resp[n]===l),"aria-label":"Pregunta "+n+", alternativa "+l,onclick:ev=>{if(O.resp[n]===l)delete O.resp[n];else O.resp[n]=l;oGuardar();ev.currentTarget.parentNode.querySelectorAll(".hop").forEach(b=>b.setAttribute("aria-pressed",String(b.textContent===O.resp[n])));$("#ohechas").textContent=hechas()+" de "+N+" respondidas"}},l)));
+  return el("section",{class:"card",id:"oficial"},el("h2",null,"PAES "+of.nombre+" · "+PRUEBAS[of.p].n),
+    el("div",{class:"row"},el("a",{class:"btn",href:of.url,target:"_blank",rel:"noopener"},"Abrir la prueba en demre.cl"),el("span",{class:"note grow"},"Descarga el PDF desde esa página. Fuente: DEMRE, Universidad de Chile.")),
+    el("div",{class:"row"},el("div",{class:"big",id:"ocrono"},reloj(oResto())),el("span",{class:"note grow",id:"ohechas"},hechas()+" de "+N+" respondidas"),
+      el("button",{class:"btn",disabled:!!O.agotado&&!O.fin,onclick:()=>{if(O.fin){O.resto=Math.max(0,O.fin-Date.now());O.fin=0}else if(O.resto>0)O.fin=Date.now()+O.resto;oGuardar();render()}},O.fin?"Pausar":O.resto<DUR[of.p][1]*60000?"Seguir":"Iniciar tiempo")),
+    O.agotado?el("p",{class:"note"},"Se cumplió el tiempo oficial. En la PAES real hasta aquí llegas: entrega lo que alcanzaste a marcar."):null,
+    el("div",{class:"hoja"},Array.from({length:N},(_,i)=>fila(i+1))),
+    el("div",{class:"row"},O.conf?[el("b",{class:"grow"},"¿Entregar? Quedan "+(N-hechas())+" sin responder."),el("button",{class:"btn",onclick:oEntregar},"Sí, corregir"),el("button",{class:"btn ghost",onclick:()=>{O.conf=false;render()}},"Seguir marcando")]
+      :[el("button",{class:"btn",onclick:()=>{O.conf=true;render()}},"Entregar y corregir"),el("button",{class:"btn ghost",onclick:()=>{if(O.salir){O=null;oGuardar()}else O.salir=true;render()}},O.salir?"Confirmar: descartar este ensayo":"Abandonar")]))}
+function vOficialRes(){const of=oDe(),r=OF.corregir(of,O.resp),ejes=PRUEBAS[of.p].ejes,fallos=r.malas.concat(r.omitidas).sort((a,b)=>a-b);
+  const est=n=>!OF.cuenta(of,n)?"nc":!O.resp[n]?"om":O.resp[n]===of.k[n-1]?"ok":"bad";
+  return el("section",{class:"card",id:"oficial"},el("h2",null,"Resultado · PAES "+of.nombre+" · "+PRUEBAS[of.p].n),
+    el("div",{class:"tiles"},el("div",{class:"tile"},el("div",{class:"big"},nf(r.puntaje)),el("small",null,"puntaje PAES")),el("div",{class:"tile"},el("div",{class:"big"},r.buenas+"/"+r.total),el("small",null,"correctas que cuentan")),el("div",{class:"tile"},el("div",{class:"big"},r.malas.length+" · "+r.omitidas.length),el("small",null,"malas · omitidas"))),
+    el("p",{class:"note"},"El puntaje sale de la tabla de transformación oficial de esta prueba. "+r.noCuenta.length+" preguntas no cuentan para el puntaje (el DEMRE las marca con asterisco o las eliminó): aparecen en gris. ",el("a",{href:of.clave,target:"_blank",rel:"noopener"},"Ver el clavijero oficial")),
+    el("div",{class:"nums"},Array.from({length:of.k.length},(_,i)=>{const n=i+1,e=est(n),k=of.k[i];return el("div",{class:"num res "+e,title:"Pregunta "+n},el("span",null,n),el("small",null,e==="ok"?k:e==="bad"?O.resp[n]+"→"+k:k==="X"?"–":k))})),
+    fallos.length?[el("h3",null,"¿De qué era cada pregunta que fallaste?"),el("p",{class:"note"},"Mira la pregunta en el PDF y toca su eje. Con eso la app sabe qué tienes que reforzar. Después lleva las que no entiendas al Tutor con una foto."),
+      fallos.map(n=>el("div",{class:"hfila"},el("span",{class:"hn"},n),el("div",{class:"row grow"},ejes.map(e=>el("button",{class:"chip","aria-pressed":String(O.tags[n]===e),onclick:()=>oClasificar(n,e)},e)))))]:el("p",null,"¡Sin errores en las preguntas que cuentan!"),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:()=>{location.hash="#tutor"}},"Llevar mis errores al Tutor"),el("button",{class:"btn ghost",onclick:()=>{O=null;oGuardar();render()}},"Cerrar")))}
 /* ---------- Ensayo simulado dentro de la app ---------- */
 const LSX="rutapaes.ensayo.v1";const Y={p:"M1",n:15};
 let X=lsGet(LSX,null);if(X&&X.etapa==="curso"&&X.qs&&X.qs.length){X.cargando=false;X.total=X.qs.length;X.conf=false}else X=null;
