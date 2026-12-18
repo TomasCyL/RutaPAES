@@ -533,18 +533,20 @@ function iniciarAct(a){
   else if(a.tipo==="ensayo"){location.hash="#practicar";if(sample)iniciarEnsayo(a.p,15)}}
 function vRuta(pl){const h=hoy(),mirando=!!window.RutaTutor&&soloMirar();
   if(!mirando&&!rutaAlDia())conFestejo(S=>{generarRuta(S);actualizarRuta(S);cerrar(S)});
+  const gen=(S.ruta&&S.ruta.gen)||"",vieja=mirando&&gen!==h; // quien solo mira no arma la ruta: si es de otro día, se dice
   const acts=(S.ruta&&S.ruta.acts)||[],sig=acts.findIndex(a=>!a.ok),hechas=acts.filter(a=>a.ok).length,atras=acts.some(a=>a.de<h&&!a.ok);
   const titulo=a=>a.tipo==="leccion"?"Estudia: "+a.t:a.tipo==="practica"?(a.ref?"Refuerza: ":"Practica: ")+a.t:a.tipo==="repaso"?"Repasa "+a.n+(a.n===1?" error":" errores")+" de tu cuaderno":"Mini ensayo de "+PRUEBAS[a.p].n;
   const detalle=a=>(a.tipo==="leccion"?PRUEBAS[a.p].n+" · lección con el tutor":a.tipo==="practica"?PRUEBAS[a.p].n+" · 5 preguntas, necesitas 3 buenas":a.tipo==="repaso"?"Acierta cada pregunta que fallaste antes":"15 preguntas con cronómetro")+(a.de<h?" · pendiente del "+fechaCorta(a.de).slice(0,5):"");
   return el("section",{class:"card"},el("span",{class:"note"},"Hoy · "+textoDia(pl)),
-    el("div",{class:"row"},el("h2",{class:"grow"},!acts.length?(pl.tipo==="descanso"?"Hoy es descanso":"Sin actividades para hoy"):sig<0?"Ruta de hoy completa":atras?"Primero lo pendiente":"Tu ruta de hoy"),acts.length?el("span",{class:"note"},hechas+" de "+acts.length):null),
+    el("div",{class:"row"},el("h2",{class:"grow"},!acts.length?(pl.tipo==="descanso"?"Hoy es descanso":"Sin actividades para hoy"):vieja?"Última ruta: "+(gen?fechaCorta(gen).slice(0,5):"sin fecha")+(sig<0?" · completa":" · sin terminar"):sig<0?"Ruta de hoy completa":atras?"Primero lo pendiente":"Tu ruta de hoy"),acts.length?el("span",{class:"note"},hechas+" de "+acts.length):null),
     acts.length?barra(hechas,acts.length,sig<0?"ok":""):null,
+    vieja&&pl.tipo!=="descanso"?el("p",{class:"note"},"Hoy todavía no abre la app (o no ha sincronizado): la ruta de hoy se arma cuando la abra. Esta es la última que tuvo."):null,
     !acts.length?el("p",{class:"note"},pl.tipo==="descanso"?"No hay nada pendiente. Descansar también es parte del plan y tu racha no se corta.":pl.tipo==="ensayo"?"Hoy es día de ensayo: ríndelo y anota el resultado.":"Vuelve mañana para tu próxima ruta, o practica libremente."):null,
     acts.map((a,i)=>{const est=a.ok?"ok":i===sig?"now":"lock";
       return el("div",{class:"paso "+est},el("span",{class:"tick"+(a.ok?" done":"")},a.ok?"✓":""),el("div",{class:"grow"},el("b",null,titulo(a)),el("div",{class:"note"},detalle(a))),
         est==="now"&&!mirando?el("button",{class:"btn",onclick:()=>iniciarAct(a)},"Empezar"):est==="lock"?el("span",{class:"note"},"Bloqueada"):null)}),
     acts.length&&sig>=0?el("p",{class:"note"},"Cada actividad se desbloquea al completar la anterior. Lo que ya estudiaste o practicaste por tu cuenta se marca solo. Lo que no termines hoy queda primero mañana."):null,
-    acts.length&&sig<0?el("p",{class:"note"},"Ganaste 40 XP extra por completar la ruta de hoy. Si quieres avanzar más, sigue con la próxima materia."):null,
+    acts.length&&sig<0&&!vieja?el("p",{class:"note"},"Ganaste 40 XP extra por completar la ruta de hoy. Si quieres avanzar más, sigue con la próxima materia."):null,
     acts.length&&sig<0&&!mirando?el("div",{class:"row"},el("button",{class:"btn",onclick:adelantar},"Seguir con la siguiente materia")):null)}
 function vHoy(){const ms=misiones(S),t=sumaSemana(S),f=faseActual(),pendientes=L.errores.filter(e=>!e.resuelto).length;
   const hechas=ms.filter(m=>m.v>=m.de).length;
@@ -591,11 +593,13 @@ async function empezar(des,act){P.desafio=des?{k:des.k,t:des.t}:null;P.act=act||
   Object.assign(P,{etapa:"pregunta",qs,i:0,ok:0,xp0:S.perfil.xp,repaso:null,elegida:null,orden:shuffle([0,1,2,3])});if(ruta()==="#practicar")render()}
 function repasar(err){Object.assign(P,{etapa:"pregunta",qs:[clone(err.q)],i:0,ok:0,xp0:S.perfil.xp,repaso:err.id,elegida:null,orden:shuffle([0,1,2,3]),deSemilla:false,p:err.q.p});location.hash="#practicar";render()}
 function vPregunta(){const q=P.qs[P.i],resp=P.elegida!==null,okIdx=P.orden.indexOf(q.correcta);
-  const ops=P.orden.map((orig,pos)=>el("button",{class:"op"+(resp?(pos===okIdx?" ok":pos===P.elegida?" bad":""):""),disabled:resp,onclick:()=>responder(pos)},el("b",null,"ABCD"[pos]),el("span",null,q.opciones[orig])));
+  const marcada=!resp&&P.marcada&&P.marcada.q===q?P.marcada.pos:null; // primero se marca; se corrige recién al confirmar
+  const ops=P.orden.map((orig,pos)=>el("button",{class:"op"+(resp?(pos===okIdx?" ok":pos===P.elegida?" bad":""):pos===marcada?" sel":""),disabled:resp,"aria-pressed":resp?null:String(pos===marcada),onclick:()=>{const y=scrollY;P.marcada={q,pos};render();scrollTo(0,y)}},el("b",null,"ABCD"[pos]),el("span",null,q.opciones[orig])));
+  const confirmar=resp?null:el("div",{class:"row"},el("button",{class:"btn",disabled:marcada===null,onclick:()=>responder(marcada)},marcada===null?"Marca una alternativa":"Confirmar respuesta "+"ABCD"[marcada]),marcada!==null?el("span",{class:"note"},"Puedes cambiarla antes de confirmar."):null);
   const out=[el("section",{class:"card"},
     el("div",{class:"row"},el("span",{class:"note grow"},(P.repaso?"Repaso · ":P.act?"Ruta de hoy · ":P.desafio?"Desafío especial · ":"")+PRUEBAS[q.p].n+" · "+(q.tema||q.eje)+(P.deSemilla?" · pregunta de muestra":"")),el("span",{class:"note"},(P.i+1)+" de "+P.qs.length)),
     barra(P.i+(resp?1:0),P.qs.length),
-    q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),dibujar(q.grafico),el("div",{class:"ops"},ops))];
+    q.texto?el("div",{class:"texto"},q.texto):null,el("div",{class:"enun"},q.enunciado),dibujar(q.grafico),el("div",{class:"ops"},ops),confirmar)];
   if(resp){const bien=P.elegida===okIdx,orig=P.orden[P.elegida];
     const mostrada=Object.assign({},q,{opciones:P.orden.map(o=>q.opciones[o]),correcta:okIdx});
     const zona=el("div",{class:"chat"});
@@ -607,7 +611,7 @@ function vPregunta(){const q=P.qs[P.i],resp=P.elegida!==null,okIdx=P.orden.index
       sample?el("button",{class:"btn ghost",onclick:ev=>{ev.target.remove();zona.append(cajaTutor([{role:"user",content:bien?TUTOR+"\n\nEl estudiante respondió bien esta pregunta pero quiere entenderla mejor.\n\n"+(q.texto?"Texto:\n"+q.texto+"\n\n":"")+mostrada.enunciado+"\n"+letras(mostrada)+"\nCorrecta: "+"ABCD"[okIdx]+"\n\nExplica en pocas líneas la idea clave, por qué las otras opciones tientan y un atajo para resolverla más rápido. Termina invitándolo a preguntar.":promptError(mostrada,P.elegida)}],null,q))}},bien?"Quiero entenderla mejor":"Explícamelo paso a paso"):null);
     out.push(el("section",{class:"card"},fb,acciones,zona))}
   return out}
-function responder(pos){const q=P.qs[P.i],bien=P.orden[pos]===q.correcta;P.elegida=pos;if(bien)P.ok++;
+function responder(pos){if(pos===null||pos===undefined||P.elegida!==null)return;const q=P.qs[P.i],bien=P.orden[pos]===q.correcta;P.elegida=pos;P.marcada=null;if(bien)P.ok++;
   conFestejo(registrar(q,bien,!!P.repaso));
   if(!bien&&!P.repaso)listaAdd("errores",LS.err,{id:uid(),ts:Date.now(),q:clone(q),elegida:P.orden[pos],resuelto:false,local:!dbListo||undefined});
   if(bien&&P.repaso)listaUpd("errores",LS.err,P.repaso,{resuelto:true});
