@@ -101,6 +101,9 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
 .paso{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .paso.lock{opacity:.55}
 .paso.now b{color:var(--accent)}
+.tick.n{color:var(--muted);font-size:13px}.paso.now .tick.n{border-color:var(--accent);color:var(--accent)}
+.ahora{display:flex;flex-direction:column;gap:6px;border:2px solid var(--accent);background:var(--soft);border-radius:14px;padding:14px}.ahora b{font-size:18px}
+.findia{border:2px solid var(--ok)}
 .op.sel{border-color:var(--accent);background:var(--soft)}
 .num.r{background:var(--soft);border-color:var(--accent);color:var(--accent)}.num.m{border-color:var(--gold)}.num.a{outline:3px solid var(--accent);outline-offset:1px}
 .pega{position:sticky;top:0;z-index:4}
@@ -246,7 +249,7 @@ function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k===LS.e||k===LS.err||k===LS.ens)nubeSucia()}
 /* ---------- avance en la nube (versión independiente) ---------- */
 const NUBE=window.RutaTutor&&window.RutaTutor.nube,LSTS="rutapaes.ts.v1";let nubeTs=Number(lsGet(LSTS,0))||0,nubeT=0,nubeEstado="",nubeAdoptando=false;
-const cfgT=()=>window.RutaTutor.config(),soloMirar=()=>!!cfgT().mirar;
+const cfgT=()=>window.RutaTutor.config(),soloMirar=()=>!!cfgT().mirar,soloMirarSeguro=()=>!!window.RutaTutor&&soloMirar();
 const ponTs=t=>{nubeTs=t;try{localStorage.setItem(LSTS,String(t))}catch(e){}};
 function nubeSucia(){if(!NUBE||nubeAdoptando)return;ponTs(Date.now());if(soloMirar()||!cfgT().url)return;clearTimeout(nubeT);nubeT=setTimeout(nubeSubir,4000)}
 let nubeBase=Number(lsGet("rutapaes.base.v1",0))||0,nubeEnCurso=false,nubeOtraVez=false; // nubeBase: versión de la nube que este dispositivo ya conoce
@@ -524,30 +527,45 @@ function rutaAlDia(){const R=S.ruta;if(!R||R.gen!==hoy())return false;
 function adelantar(){const h=hoy(),pl=planDia(h);mutar(S=>{const R=rutaDe(S),p=pl.tipo==="estudio"?pl.p[R.acts.length%pl.p.length]:"M1",u=unidad(S,R,p);
     const pon=a=>{if(!R.acts.some(x=>x.id===a.id)){a.de=h;a.ok=false;a.extra=1;R.acts.push(a)}};
     if(!u.ref)pon({id:h+"|L|"+u.p+"|"+u.t,tipo:"leccion",p:u.p,eje:u.eje,t:u.t});pon({id:h+"|P|"+u.p+"|"+u.t,tipo:"practica",p:u.p,eje:u.eje,t:u.t,ref:u.ref?1:0});actualizarRuta(S)});render();scrollTo(0,0)}
-function completarAct(id){conFestejo(S=>{const a=rutaDe(S).acts.find(x=>x.id===id);if(a&&!a.ok){a.ok=true;S.perfil.xp+=a.tipo==="leccion"?10:15}actualizarRuta(S);cerrar(S)})}
+function completarAct(id){const antes=rutaCompleta();conFestejo(S=>{const a=rutaDe(S).acts.find(x=>x.id===id);if(a&&!a.ok){a.ok=true;S.perfil.xp+=a.tipo==="leccion"?10:15}actualizarRuta(S);cerrar(S)});if(!antes&&rutaCompleta()){try{localStorage.removeItem(LSFIN)}catch(e){}toast("¡Terminaste todo lo de hoy!")}}
 function cerrarActividad(){if(P.etapa!=="fin"||!P.act||P.actListo)return;P.actListo=true;if(P.ok>=necesita())completarAct(P.act)}
 function iniciarAct(a){
   if(a.tipo==="leccion"){const d=(PRUEBAS[a.p].temas[a.eje].find(t=>t[0]===a.t)||[])[1]||"";abrirLeccion({p:a.p,eje:a.eje,t:a.t,d},a.id)}
   else if(a.tipo==="practica"){Object.assign(P,{p:a.p,eje:a.eje,tema:a.t});location.hash="#practicar";empezar(null,a.id)}
   else if(a.tipo==="repaso")location.hash="#progreso";
   else if(a.tipo==="ensayo"){location.hash="#practicar";if(sample)iniciarEnsayo(a.p,15)}}
+const LSFIN="rutapaes.finhoy.v1";
+const rutaCompleta=()=>{const R=S.ruta;return!!R&&R.gen===hoy()&&R.acts.length>0&&R.acts.every(a=>a.ok)};
+function seguirHoy(){try{localStorage.removeItem(LSFIN)}catch(e){}P.etapa="inicio";P.act=null;if(ruta()!=="#hoy")location.hash="#hoy";adelantar()}
+function terminarHoy(){lsSet(LSFIN,hoy());P.etapa="inicio";P.act=null;if(ruta()!=="#hoy")location.hash="#hoy";else render();scrollTo(0,0)}
+// Aviso de día terminado: lo dice claro y pregunta si quiere seguir
+function vFinDia(){const n=S.ruta.acts.length,listo=lsGet(LSFIN,"")===hoy();
+  if(listo)return[el("h2",null,"Listo por hoy"),el("p",null,"Terminaste todo lo que te tocaba hoy. Mañana te espera tu próxima ruta."),
+    el("div",{class:"row"},el("button",{class:"btn ghost",onclick:seguirHoy},"Cambié de idea: quiero seguir"))];
+  return[el("h2",null,"¡Terminaste todo lo de hoy!"),el("p",null,"Completaste "+(n===1?"el paso":"los "+n+" pasos")+" que te tocaban hoy y ganaste 40 XP extra."),
+    el("p",null,el("b",null,"¿Quieres seguir avanzando?")),
+    el("div",{class:"row"},el("button",{class:"btn",onclick:seguirHoy},"Sí, seguir con la siguiente materia"),el("button",{class:"btn ghost",onclick:terminarHoy},"No, hasta mañana"))]}
 function vRuta(pl){const h=hoy(),mirando=!!window.RutaTutor&&soloMirar();
   if(!mirando&&!rutaAlDia())conFestejo(S=>{generarRuta(S);actualizarRuta(S);cerrar(S)});
   const gen=(S.ruta&&S.ruta.gen)||"",vieja=mirando&&gen!==h; // quien solo mira no arma la ruta: si es de otro día, se dice
   const acts=(S.ruta&&S.ruta.acts)||[],sig=acts.findIndex(a=>!a.ok),hechas=acts.filter(a=>a.ok).length,atras=acts.some(a=>a.de<h&&!a.ok);
   const titulo=a=>a.tipo==="leccion"?"Estudia: "+a.t:a.tipo==="practica"?(a.ref?"Refuerza: ":"Practica: ")+a.t:a.tipo==="repaso"?"Repasa "+a.n+(a.n===1?" error":" errores")+" de tu cuaderno":"Mini ensayo de "+PRUEBAS[a.p].n;
-  const detalle=a=>(a.tipo==="leccion"?PRUEBAS[a.p].n+" · lección con el tutor":a.tipo==="practica"?PRUEBAS[a.p].n+" · 5 preguntas, necesitas 3 buenas":a.tipo==="repaso"?"Acierta cada pregunta que fallaste antes":"15 preguntas con cronómetro")+(a.de<h?" · pendiente del "+fechaCorta(a.de).slice(0,5):"");
-  return el("section",{class:"card"},el("span",{class:"note"},"Hoy · "+textoDia(pl)),
-    el("div",{class:"row"},el("h2",{class:"grow"},!acts.length?(pl.tipo==="descanso"?"Hoy es descanso":"Sin actividades para hoy"):vieja?"Última ruta: "+(gen?fechaCorta(gen).slice(0,5):"sin fecha")+(sig<0?" · completa":" · sin terminar"):sig<0?"Ruta de hoy completa":atras?"Primero lo pendiente":"Tu ruta de hoy"),acts.length?el("span",{class:"note"},hechas+" de "+acts.length):null),
+  const detalle=a=>(a.tipo==="leccion"?PRUEBAS[a.p].n+" · lección con el tutor":a.tipo==="practica"?PRUEBAS[a.p].n+" · 5 preguntas, necesitas 3 buenas":a.tipo==="repaso"?"Acierta cada pregunta que fallaste antes":"15 preguntas con cronómetro")+(a.de<h&&!a.ok?" · pendiente del "+fechaCorta(a.de).slice(0,5):"");
+  const que=a=>a.tipo==="leccion"?"Lee la lección con el tutor y pregúntale lo que no entiendas. Al final toca «Terminé de estudiar».":a.tipo==="practica"?"Responde 5 preguntas de este tema. Con 3 buenas pasas al siguiente paso.":a.tipo==="repaso"?"Vuelve a responder preguntas que fallaste antes, hasta acertar "+a.n+".":"Responde 15 preguntas con cronómetro, como en la prueba.";
+  const mats=[...new Set(acts.filter(a=>a.p).map(a=>PRUEBAS[a.p].n))],lista=mats.length>1?mats.slice(0,-1).join(", ")+" y "+mats[mats.length-1]:mats[0]||"";
+  const fin=acts.length&&sig<0&&!vieja&&!mirando;
+  return el("section",{class:"card"+(fin?" findia":"")},el("span",{class:"note"},"Hoy · "+textoDia(pl)),
+    fin?vFinDia():el("div",{class:"row"},el("h2",{class:"grow"},!acts.length?(pl.tipo==="descanso"?"Hoy es descanso":"Sin actividades para hoy"):vieja?"Última ruta: "+(gen?fechaCorta(gen).slice(0,5):"sin fecha")+(sig<0?" · completa":" · sin terminar"):sig<0?"Terminó todo lo de hoy":atras?"Primero lo pendiente":mirando?"Su ruta de hoy":"Lo que tienes que hacer hoy"),acts.length?el("span",{class:"note"},hechas+" de "+acts.length):null),
     acts.length?barra(hechas,acts.length,sig<0?"ok":""):null,
     vieja&&pl.tipo!=="descanso"?el("p",{class:"note"},"Hoy todavía no abre la app (o no ha sincronizado): la ruta de hoy se arma cuando la abra. Esta es la última que tuvo."):null,
     !acts.length?el("p",{class:"note"},pl.tipo==="descanso"?"No hay nada pendiente. Descansar también es parte del plan y tu racha no se corta.":pl.tipo==="ensayo"?"Hoy es día de ensayo: ríndelo y anota el resultado.":"Vuelve mañana para tu próxima ruta, o practica libremente."):null,
+    acts.length&&sig>=0&&!vieja?el("p",null,(mirando?"Hoy tiene ":"Hoy tienes ")+(acts.length===1?"1 paso":acts.length+" pasos")+(lista?" de "+lista:"")+". "+(hechas?(mirando?"Lleva ":"Llevas ")+hechas+(hechas===1?" hecho":" hechos")+(acts.length-hechas===1?" y falta 1.":" y faltan "+(acts.length-hechas)+"."):"Se hacen en orden, de arriba hacia abajo.")):null,
+    acts.length&&sig>=0&&!vieja?el("div",{class:"ahora"},el("span",{class:"note"},(mirando?"Va en el paso ":"Ahora te toca · paso ")+(sig+1)+" de "+acts.length),el("b",null,titulo(acts[sig])),el("span",{class:"note"},detalle(acts[sig])),
+      mirando?null:el("span",null,que(acts[sig])),mirando?null:el("div",{class:"row"},el("button",{class:"btn",onclick:()=>iniciarAct(acts[sig])},hechas?"Seguir con este paso":"Empezar"))):null,
     acts.map((a,i)=>{const est=a.ok?"ok":i===sig?"now":"lock";
-      return el("div",{class:"paso "+est},el("span",{class:"tick"+(a.ok?" done":"")},a.ok?"✓":""),el("div",{class:"grow"},el("b",null,titulo(a)),el("div",{class:"note"},detalle(a))),
-        est==="now"&&!mirando?el("button",{class:"btn",onclick:()=>iniciarAct(a)},"Empezar"):est==="lock"?el("span",{class:"note"},"Bloqueada"):null)}),
-    acts.length&&sig>=0?el("p",{class:"note"},"Cada actividad se desbloquea al completar la anterior. Lo que ya estudiaste o practicaste por tu cuenta se marca solo. Lo que no termines hoy queda primero mañana."):null,
-    acts.length&&sig<0&&!vieja?el("p",{class:"note"},"Ganaste 40 XP extra por completar la ruta de hoy. Si quieres avanzar más, sigue con la próxima materia."):null,
-    acts.length&&sig<0&&!mirando?el("div",{class:"row"},el("button",{class:"btn",onclick:adelantar},"Seguir con la siguiente materia")):null)}
+      return el("div",{class:"paso "+est},el("span",{class:"tick"+(a.ok?" done":" n")},a.ok?"✓":String(i+1)),el("div",{class:"grow"},el("b",null,titulo(a)),el("div",{class:"note"},detalle(a))),
+        est==="ok"?el("span",{class:"note"},"Hecho"):est==="now"?el("span",{class:"note"},"Ahora"):el("span",{class:"note"},"Después"))}),
+    acts.length&&sig>=0&&!vieja&&!mirando?el("p",{class:"note"},"Cada paso se abre al completar el anterior. Lo que ya estudiaste o practicaste por tu cuenta se marca solo. Lo que no termines hoy queda primero mañana."):null)}
 function vHoy(){const ms=misiones(S),t=sumaSemana(S),f=faseActual(),pendientes=L.errores.filter(e=>!e.resuelto).length;
   const hechas=ms.filter(m=>m.v>=m.de).length;
   const pl=planDia(hoy());const ir=p=>()=>{Object.assign(P,{etapa:"inicio",p,eje:"",tema:""});location.hash="#practicar"};
@@ -575,10 +593,10 @@ function vPracticar(){
   if(X&&X.etapa)return vEnsayo();
   if(P.etapa==="cargando")return[el("section",{class:"card"},el("div",{class:"row"},el("div",{class:"spin"}),el("h2",null,"Preparando tu ronda…")),el("p",{class:"note"},"El tutor está escribiendo preguntas nuevas de "+PRUEBAS[P.p].n+" · "+(P.tema||P.eje)+". Toma unos segundos."))];
   if(P.etapa==="pregunta")return vPregunta();
-  if(P.etapa==="fin"){const gan=S.perfil.xp-P.xp0;return[el("section",{class:"card"},el("h2",null,P.act?(P.ok>=necesita()?"Actividad completada":"Para avanzar necesitas "+necesita()+" buenas"):P.desafio?(P.ok>=umbral()?"Desafío superado: "+P.desafio.t:"Desafío no superado: necesitabas "+umbral()+" buenas"):P.ok===P.qs.length?"Ronda perfecta":P.ok>=P.qs.length/2?"Buena ronda":"Ronda terminada"),
+  if(P.etapa==="fin"){const gan=S.perfil.xp-P.xp0,finDia=!!P.act&&P.ok>=necesita()&&rutaCompleta()&&!soloMirarSeguro();return[finDia?el("section",{class:"card findia"},vFinDia()):null,el("section",{class:"card"},el("h2",null,P.act?(P.ok>=necesita()?"Actividad completada":"Para avanzar necesitas "+necesita()+" buenas"):P.desafio?(P.ok>=umbral()?"Desafío superado: "+P.desafio.t:"Desafío no superado: necesitabas "+umbral()+" buenas"):P.ok===P.qs.length?"Ronda perfecta":P.ok>=P.qs.length/2?"Buena ronda":"Ronda terminada"),
      el("div",{class:"tiles"},el("div",{class:"tile"},el("div",{class:"big"},P.ok+"/"+P.qs.length),el("small",null,"correctas")),el("div",{class:"tile"},el("div",{class:"big"},"+"+gan),el("small",null,"XP en esta ronda"))),
      P.ok<P.qs.length?el("p",{class:"note"},"Los errores quedaron en tu cuaderno (en Progreso). Si los repasas y aciertas, cada uno vale 15 XP."):null,
-     el("div",{class:"row"},P.act?(P.ok>=necesita()?el("button",{class:"btn",onclick:()=>{P.etapa="inicio";P.act=null;location.hash="#hoy"}},"Volver a mi ruta"):el("button",{class:"btn",onclick:()=>empezar(null,P.act)},"Reintentar la actividad")):P.desafio&&P.ok<umbral()?el("button",{class:"btn",onclick:()=>empezar(P.desafio)},"Reintentar desafío"):el("button",{class:"btn",onclick:()=>empezar()},"Otra ronda igual"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";render()}},"Cambiar de tema"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";location.hash="#hoy"}},"Ver mis misiones")))]}
+     el("div",{class:"row"},P.act?(P.ok>=necesita()?(finDia?null:el("button",{class:"btn",onclick:()=>{P.etapa="inicio";P.act=null;location.hash="#hoy"}},"Sigue el próximo paso de hoy")):el("button",{class:"btn",onclick:()=>empezar(null,P.act)},"Reintentar la actividad")):P.desafio&&P.ok<umbral()?el("button",{class:"btn",onclick:()=>empezar(P.desafio)},"Reintentar desafío"):el("button",{class:"btn",onclick:()=>empezar()},"Otra ronda igual"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";render()}},"Cambiar de tema"),el("button",{class:"btn ghost",onclick:()=>{P.etapa="inicio";location.hash="#hoy"}},"Ver mis misiones")))]}
   const ejes=PRUEBAS[P.p].ejes;
   return[el("section",{class:"card"},el("h2",null,"¿Qué practicamos?"),
     el("div",{class:"row",role:"group","aria-label":"Prueba"},Object.keys(PRUEBAS).map(p=>el("button",{class:"chip","aria-pressed":String(P.p===p),onclick:()=>{P.p=p;P.eje="";P.tema="";render()}},PRUEBAS[p].n))),
